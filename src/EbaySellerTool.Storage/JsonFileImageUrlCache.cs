@@ -3,9 +3,9 @@ using EbaySellerTool.Core.Configuration;
 using EbaySellerTool.Core.Ebay.Media;
 using Microsoft.Extensions.Options;
 
-namespace EbaySellerTool.Cli.Storage;
+namespace EbaySellerTool.Storage;
 
-internal sealed class JsonFileImageUrlCache(IOptions<EbayOptions> ebayOptions) : IImageUrlCache
+public sealed class JsonFileImageUrlCache(IOptions<EbayOptions> ebayOptions) : IImageUrlCache
 {
     private readonly string _filePath = AppDataPaths.GetFilePath($"image-cache.{ebayOptions.Value.Environment.ToString().ToLowerInvariant()}.json");
     private Dictionary<string, CachedImage>? _images;

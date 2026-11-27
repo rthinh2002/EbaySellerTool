@@ -20,7 +20,12 @@ public sealed class ListingImportService(
         }
 
         var imageBaseDirectory = Path.GetDirectoryName(Path.GetFullPath(filePath))!;
-        var parseResults = sheet.Rows.Select(row => parser.Parse(row, imageBaseDirectory)).ToList();
+        return ImportRows(sheet.Rows, imageBaseDirectory);
+    }
+
+    public ListingImportResult ImportRows(IReadOnlyList<ListingRow> rows, string imageBaseDirectory)
+    {
+        var parseResults = rows.Select(row => parser.Parse(row, imageBaseDirectory)).ToList();
         var parsedListings = parseResults.Select(result => result.Listing).OfType<CardListing>().ToList();
 
         var errors = parseResults
@@ -32,7 +37,7 @@ public sealed class ListingImportService(
         var invalidRowNumbers = errors.Select(error => error.RowNumber).ToHashSet();
         var validListings = parsedListings.Where(listing => !invalidRowNumbers.Contains(listing.RowNumber)).ToList();
 
-        return new ListingImportResult(sheet.Rows.Count, validListings, errors);
+        return new ListingImportResult(rows.Count, validListings, errors);
     }
 
     private static List<ValidationError> FindMissingRequiredColumns(ListingSheet sheet) =>

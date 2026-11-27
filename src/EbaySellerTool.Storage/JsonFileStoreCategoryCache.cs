@@ -3,9 +3,9 @@ using EbaySellerTool.Core.Configuration;
 using EbaySellerTool.Core.Ebay.Stores;
 using Microsoft.Extensions.Options;
 
-namespace EbaySellerTool.Cli.Storage;
+namespace EbaySellerTool.Storage;
 
-internal sealed class JsonFileStoreCategoryCache(IOptions<EbayOptions> ebayOptions) : IStoreCategoryCache
+public sealed class JsonFileStoreCategoryCache(IOptions<EbayOptions> ebayOptions) : IStoreCategoryCache
 {
     private readonly string _filePath =
         AppDataPaths.GetFilePath($"store-categories.{ebayOptions.Value.Environment.ToString().ToLowerInvariant()}.json");

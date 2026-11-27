@@ -22,14 +22,34 @@ eBay's bulk-listing UI is slow and awkward. This tool lets the owner list tradin
 ```
 EbaySellerTool.slnx
 src/
-  EbaySellerTool.Core/     Domain models, Excel import/export, validation, eBay API clients, listing workflow
-  EbaySellerTool.Cli/      Console host (assembly name: ebaytool). Argument parsing and output only.
+  EbaySellerTool.Core/        Domain models, Excel import/export, validation, eBay API clients, listing workflow
+  EbaySellerTool.Storage/     Per-user files in %LOCALAPPDATA%\EbaySellerTool (DPAPI token, caches, setup settings); shared by CLI and API
+  EbaySellerTool.Cli/         Console host (assembly name: ebaytool). Argument parsing and output only.
+  EbaySellerTool.Api/         ASP.NET Core minimal API for the Angular UI; EF Core on SQL Server LocalDB
+  EbaySellerTool.Migrations/  Console app that owns the database schema (numbered SQL scripts + journal table)
 tests/
-  EbaySellerTool.Tests/    xUnit tests
-ai_tooling/                Guidance for AI agents (this folder)
+  EbaySellerTool.Tests/       xUnit tests (targets net10.0-windows so it can reference the API)
+ai_tooling/                   Guidance for AI agents (this folder)
 ```
 
-**Rule:** all business logic lives in **Core** and knows nothing about the console. A future **ASP.NET Core API and Angular UI** will reuse Core as it is, so Core must stay UI-agnostic.
+The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySellerToolUI` (Angular 22 + Angular Material).
+
+**Rule:** all business logic lives in **Core** and knows nothing about the console or HTTP. The CLI and the API are thin hosts over Core.
+
+## API (EbaySellerTool.Api)
+
+- Minimal API, `http://localhost:5080` (launch profile `http`); all routes under `/api`. Enums are serialised as strings. Malformed request bodies return 400 (a `StatusCodeSelector` on the exception handler), not 500.
+- Configuration: its own `appsettings.json` (connection string `EbaySellerTool`, `Ebay`, `ListingDefaults`), then user-secrets (same `UserSecretsId` as the CLI, so eBay and Anthropic secrets are shared), then the setup settings file via `AddUserSettings()`.
+- **Data** (`Data/`): `Batch` → `BatchCard` (columns mirror the Excel sheet; `ImagePaths` holds absolute paths joined with `|`), `ListingRun` → `ListingRunItem` (a stored copy of Core's `ListingOutcome`). `SellerToolDbContext` maps them; EF Core is used for data access only, never to create or migrate the schema.
+- **Batches** (`Batches/`): `BatchCardRows.ToListingRow` presents a stored card as a sheet row (card ID = row number), so `BatchEvaluator` runs Core's parser and every validation rule, including batch rules like duplicate SKUs. Each card gets a `CardStatus` (`NeedsAttention` when it has errors, else `Listed` when it has a listing ID, else `Ready`) and a preview (generated SKU and title, condition, description HTML). Every write endpoint returns the whole re-evaluated batch.
+- Endpoints: `GET /status`, `GET /store-categories`, `GET /runs?take=`, `GET|POST /batches`, `GET|PUT|DELETE /batches/{id}`, `POST /batches/{id}/cards`, `PUT|DELETE /batches/{id}/cards/{cardId}`, `POST /batches/{id}/cards/bulk-update` (null fields unchanged), `GET /cards/{cardId}/images/{index}` (serves only paths stored on the card).
+
+## Database and migrations (EbaySellerTool.Migrations)
+
+- SQL Server LocalDB `(localdb)\MSSQLLocalDB`, database `EbaySellerTool`.
+- **The schema is owned by numbered SQL scripts**, embedded in `EbaySellerTool.Migrations` under `Scripts/` (`0001_CreateBatchTables.sql`, …). Running the project creates the database if it is missing, ensures the journal table `dbo.SchemaMigrations (ScriptName PK, AppliedAt)`, skips scripts already recorded and runs each new one in a transaction together with its journal insert (a failed script rolls back completely). `GO` lines split a script into batches.
+- **To change the schema:** add the next numbered script (never edit an applied one), update the matching entity and `SellerToolDbContext` mapping, then run `dotnet run --project src/EbaySellerTool.Migrations`.
+- The API doesn't migrate on startup; run the migrations project first.
 
 ### Tech stack
 
@@ -216,7 +236,12 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
 | Taxonomy API aspect checks | Future |
 | Image upload via Media API, with a cache | Done (untested until Production) |
 | Live listing (list) | Done; verified in Sandbox |
-| ASP.NET Core API + Angular UI | Future |
+| Angular UI (separate repo `EbaySellerToolUI`): shell, dashboard, batches list and editor | Done (phase 1) |
+| API (`EbaySellerTool.Api`): status, batches, cards, bulk edit, runs list | Done (phase 1) |
+| Script-based migrations (`EbaySellerTool.Migrations`) | Done |
+| UI phase 2: scan upload with Claude reading, Excel import/export | Planned |
+| UI phase 3: listing runs (validate, dry run, live) and Listings screen | Planned |
+| UI phase 4: Settings (sign-in, policies, store categories, template, Claude key) | Planned |
 
 ## Changelog
 
@@ -230,4 +255,6 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
 - **2026-09-27**: Production setup done: Cards Postage (240621730025), eBay Managed Payments (240620167025), No Return Accepted (240620161025), and location `home` at Kurralta Park SA 5037. Added the `sell.stores` scope and the `store-categories` command; the owner needs to run `auth` again. Setup can choose policies by option. Refreshes no longer send scopes.
 - **2026-09-27**: Store categories are saved locally, StoreCategory is validated against them, and templates get a store category dropdown. The owner's store has YU-GI-OH! Singles, Pokemon Singles, Slabs, Playmats, POKEMON Accessories, Riftbound and Other. 121 unit tests.
 - **2026-09-27**: First real Production listing (Flame Chompers, item 398436829376), including Media API image upload. Workspace reorganised into `sheets/`, `scans/`, `images/`, `results/` and `dry-runs/`. `split` reads card details with Claude vision and fills the new rows. 122 unit tests.
+- **2026-11-28**: UI phase 1. New projects: `EbaySellerTool.Storage` (local files moved out of the CLI), `EbaySellerTool.Api` (minimal API, EF Core 10 on LocalDB) and `EbaySellerTool.Migrations` (owner's design: numbered SQL scripts recorded in `dbo.SchemaMigrations`, only new ones run). Core gained `IListingImportService.ImportRows`. EF Core pinned to 10.0.15 and `dotnet-ef` to 10 (EF 11 needs .NET 11). The Angular app has the shell, dashboard, batches list and batch editor connected to the API. 144 backend tests, 8 UI tests.
+- **2026-11-28**: UI work started. Angular 22.3 + Angular Material scaffolded in the separate repo `C:\Users\User\OneDrive\Desktop\Code\EbaySellerToolUI`. Clickable mockup of Dashboard, Scan cards, Batch editor, Listing run, Listings and Settings. Decisions: the API will be a new `EbaySellerTool.Api` project in this solution, reusing Core; the database is SQL Server LocalDB (`(localdb)\MSSQLLocalDB`, database `EbaySellerTool`, created empty) via EF Core (`dotnet-ef` 11 installed). Node upgraded to 24.22 (the Angular CLI needs ≥ 24.15).
 - **2026-09-28**: Printed card numbers such as `OGN · 197/298` and `SFD - R04b` are normalised to `OGN-197` / `SFD-R04b` when a sheet is read. `samples/` is git-ignored because it holds the owner's personal workspace; the tests use their own copy under `tests/.../TestData`. 135 unit tests.

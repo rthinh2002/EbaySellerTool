@@ -1,0 +1,161 @@
+using EbaySellerTool.Api.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace EbaySellerTool.Api.Batches;
+
+public sealed class BatchService(SellerToolDbContext db, BatchEvaluator evaluator, BatchMapper mapper, TimeProvider timeProvider)
+{
+    private const int DefaultQuantity = 1;
+
+    public async Task<IReadOnlyList<BatchSummaryDto>> ListAsync(CancellationToken cancellationToken)
+    {
+        var batches = await db.Batches.Include(batch => batch.Cards).AsNoTracking()
+            .OrderByDescending(batch => batch.UpdatedAt)
+            .ToListAsync(cancellationToken);
+
+        return [.. batches.Select(batch => BatchMapper.ToSummary(batch, evaluator.Evaluate(batch.Cards)))];
+    }
+
+    public async Task<BatchDetailsDto?> GetAsync(int batchId, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+        return batch is null ? null : ToDetails(batch);
+    }
+
+    public async Task<BatchDetailsDto> CreateAsync(string name, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var batch = new Batch { Name = name.Trim(), CreatedAt = now, UpdatedAt = now };
+
+        db.Batches.Add(batch);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ToDetails(batch);
+    }
+
+    public async Task<BatchDetailsDto?> RenameAsync(int batchId, string name, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+
+        if (batch is null)
+        {
+            return null;
+        }
+
+        batch.Name = name.Trim();
+        return await SaveAsync(batch, cancellationToken);
+    }
+
+    public async Task<bool> DeleteAsync(int batchId, CancellationToken cancellationToken)
+    {
+        var deleted = await db.Batches.Where(batch => batch.Id == batchId).ExecuteDeleteAsync(cancellationToken);
+        return deleted > 0;
+    }
+
+    public async Task<BatchDetailsDto?> AddCardAsync(int batchId, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+
+        if (batch is null)
+        {
+            return null;
+        }
+
+        var nextPosition = batch.Cards.Count == 0 ? 1 : batch.Cards.Max(card => card.Position) + 1;
+        batch.Cards.Add(new BatchCard { Position = nextPosition, Quantity = DefaultQuantity, UpdatedAt = timeProvider.GetUtcNow() });
+
+        return await SaveAsync(batch, cancellationToken);
+    }
+
+    public async Task<BatchDetailsDto?> UpdateCardAsync(int batchId, int cardId, CardUpdateRequest request, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+        var card = batch?.Cards.FirstOrDefault(candidate => candidate.Id == cardId);
+
+        if (batch is null || card is null)
+        {
+            return null;
+        }
+
+        ApplyUpdate(card, request);
+        card.UpdatedAt = timeProvider.GetUtcNow();
+
+        return await SaveAsync(batch, cancellationToken);
+    }
+
+    public async Task<BatchDetailsDto?> BulkUpdateAsync(int batchId, BulkCardUpdateRequest request, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+
+        if (batch is null)
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+
+        foreach (var card in batch.Cards.Where(card => request.CardIds.Contains(card.Id)))
+        {
+            ApplyBulkUpdate(card, request);
+            card.UpdatedAt = now;
+        }
+
+        return await SaveAsync(batch, cancellationToken);
+    }
+
+    public async Task<BatchDetailsDto?> DeleteCardAsync(int batchId, int cardId, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+        var card = batch?.Cards.FirstOrDefault(candidate => candidate.Id == cardId);
+
+        if (batch is null || card is null)
+        {
+            return null;
+        }
+
+        batch.Cards.Remove(card);
+        return await SaveAsync(batch, cancellationToken);
+    }
+
+    private Task<Batch?> LoadAsync(int batchId, CancellationToken cancellationToken) =>
+        db.Batches.Include(batch => batch.Cards).FirstOrDefaultAsync(batch => batch.Id == batchId, cancellationToken);
+
+    private async Task<BatchDetailsDto> SaveAsync(Batch batch, CancellationToken cancellationToken)
+    {
+        batch.UpdatedAt = timeProvider.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ToDetails(batch);
+    }
+
+    private BatchDetailsDto ToDetails(Batch batch) => mapper.ToDetails(batch, evaluator.Evaluate(batch.Cards));
+
+    private static void ApplyUpdate(BatchCard card, CardUpdateRequest request)
+    {
+        card.Sku = Clean(request.Sku);
+        card.Title = Clean(request.Title);
+        card.Game = Clean(request.Game);
+        card.CardName = Clean(request.CardName);
+        card.SetName = Clean(request.SetName);
+        card.CardNumber = Clean(request.CardNumber);
+        card.Rarity = Clean(request.Rarity);
+        card.Language = Clean(request.Language);
+        card.CardCondition = Clean(request.CardCondition);
+        card.Price = request.Price;
+        card.Quantity = request.Quantity;
+        card.StoreCategory = Clean(request.StoreCategory);
+        card.CategoryId = Clean(request.CategoryId);
+        card.Description = Clean(request.Description);
+    }
+
+    private static void ApplyBulkUpdate(BatchCard card, BulkCardUpdateRequest request)
+    {
+        card.Game = Clean(request.Game) ?? card.Game;
+        card.CardCondition = Clean(request.CardCondition) ?? card.CardCondition;
+        card.Price = request.Price ?? card.Price;
+        card.Quantity = request.Quantity ?? card.Quantity;
+        card.StoreCategory = Clean(request.StoreCategory) ?? card.StoreCategory;
+    }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

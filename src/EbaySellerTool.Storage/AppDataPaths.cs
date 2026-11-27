@@ -1,6 +1,6 @@
-namespace EbaySellerTool.Cli.Storage;
+namespace EbaySellerTool.Storage;
 
-internal static class AppDataPaths
+public static class AppDataPaths
 {
     public static string Root { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

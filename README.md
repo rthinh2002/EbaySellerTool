@@ -6,9 +6,21 @@ A console tool for bulk-listing raw TCG single cards (Yu-Gi-Oh!, Riftbound, and 
 
 | Project | Purpose |
 |---|---|
-| `src/EbaySellerTool.Core` | Models, Excel import, validation, eBay API clients, listing workflow. UI-agnostic, so a future ASP.NET Core API / Angular app can reuse it. |
+| `src/EbaySellerTool.Core` | Models, Excel import, validation, eBay API clients, listing workflow. Shared by the CLI and the API. |
+| `src/EbaySellerTool.Storage` | Per-user files (encrypted eBay sign-in, caches, setup settings), shared by the CLI and the API. |
 | `src/EbaySellerTool.Cli` | Console host (`ebaytool`). |
+| `src/EbaySellerTool.Api` | HTTP API for the [Angular UI](https://github.com/rthinh2002/EbaySellerToolUI), storing batches in SQL Server LocalDB. |
+| `src/EbaySellerTool.Migrations` | Creates and updates the database from numbered SQL scripts. |
 | `tests/EbaySellerTool.Tests` | xUnit tests. |
+
+## Running the API for the UI
+
+```
+dotnet run --project src/EbaySellerTool.Migrations   # create/update the database (safe to re-run)
+dotnet run --project src/EbaySellerTool.Api          # http://localhost:5080
+```
+
+The migrations project runs every script in `Scripts/` that isn't yet recorded in the `dbo.SchemaMigrations` table, then records it. To change the database, add the next numbered script (e.g. `0002_AddSomething.sql`); never edit one that has already run.
 
 ## How listing works
 

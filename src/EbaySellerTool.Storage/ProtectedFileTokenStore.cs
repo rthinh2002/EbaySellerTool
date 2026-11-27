@@ -4,14 +4,14 @@ using System.Text.Json;
 using EbaySellerTool.Core.Configuration;
 using EbaySellerTool.Core.Ebay.Auth;
 
-namespace EbaySellerTool.Cli.Storage;
+namespace EbaySellerTool.Storage;
 
 /// <summary>
 /// Keeps tokens in %LOCALAPPDATA%\EbaySellerTool, encrypted with Windows DPAPI so only the current
 /// Windows user can read them.
 /// </summary>
 [SupportedOSPlatform("windows")]
-internal sealed class ProtectedFileTokenStore : ITokenStore
+public sealed class ProtectedFileTokenStore : ITokenStore
 {
     public async Task<EbayToken?> LoadAsync(EbayEnvironment environment, CancellationToken cancellationToken)
     {

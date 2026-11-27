@@ -1,5 +1,5 @@
 using System.CommandLine;
-using EbaySellerTool.Cli.Storage;
+using EbaySellerTool.Storage;
 using EbaySellerTool.Core.Configuration;
 using EbaySellerTool.Core.Ebay;
 using EbaySellerTool.Core.Ebay.Account;

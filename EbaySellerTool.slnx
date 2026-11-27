@@ -1,7 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/EbaySellerTool.Api/EbaySellerTool.Api.csproj" />
     <Project Path="src/EbaySellerTool.Cli/EbaySellerTool.Cli.csproj" />
     <Project Path="src/EbaySellerTool.Core/EbaySellerTool.Core.csproj" />
+    <Project Path="src/EbaySellerTool.Migrations/EbaySellerTool.Migrations.csproj" />
+    <Project Path="src/EbaySellerTool.Storage/EbaySellerTool.Storage.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EbaySellerTool.Tests/EbaySellerTool.Tests.csproj" />

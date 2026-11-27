@@ -1,0 +1,25 @@
+namespace EbaySellerTool.Api.Batches;
+
+public sealed record CardDto(
+    int Id,
+    int Position,
+    string? Sku,
+    string? Title,
+    string? Game,
+    string? CardName,
+    string? SetName,
+    string? CardNumber,
+    string? Rarity,
+    string? Language,
+    string? CardCondition,
+    decimal? Price,
+    int Quantity,
+    string? StoreCategory,
+    string? CategoryId,
+    string? Description,
+    int ImageCount,
+    string? ListingId,
+    string? ListingUrl,
+    CardStatus Status,
+    IReadOnlyList<CardErrorDto> Errors,
+    CardPreviewDto? Preview);

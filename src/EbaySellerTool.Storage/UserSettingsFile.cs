@@ -2,13 +2,13 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using EbaySellerTool.Core.Configuration;
 
-namespace EbaySellerTool.Cli.Storage;
+namespace EbaySellerTool.Storage;
 
 /// <summary>
 /// Per-environment settings written by <c>ebaytool setup</c> (policy IDs, location), stored in
 /// %LOCALAPPDATA%\EbaySellerTool and layered over appsettings.json.
 /// </summary>
-internal static class UserSettingsFile
+public static class UserSettingsFile
 {
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
