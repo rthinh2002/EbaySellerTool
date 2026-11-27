@@ -8,7 +8,6 @@ namespace EbaySellerTool.Core.Import;
 public sealed class CardListingParser : ICardListingParser
 {
     private const int DefaultQuantity = 1;
-    private static readonly char[] ImagePathSeparators = [ListingColumns.ImagePathSeparator, '\n', '\r'];
 
     public RowParseResult Parse(ListingRow row, string imageBaseDirectory)
     {
@@ -40,7 +39,7 @@ public sealed class CardListingParser : ICardListingParser
             Condition = condition!.Value,
             Quantity = quantity!.Value,
             Price = price!.Value,
-            ImagePaths = ParseImagePaths(row.GetValue(ListingColumns.Images), imageBaseDirectory),
+            ImagePaths = ImagePathList.Parse(row.GetValue(ListingColumns.Images), imageBaseDirectory),
             StoreCategory = row.GetValue(ListingColumns.StoreCategory),
             CategoryId = row.GetValue(ListingColumns.CategoryId),
             Description = row.GetValue(ListingColumns.Description),
@@ -131,23 +130,6 @@ public sealed class CardListingParser : ICardListingParser
 
         errors.Add(Error(row.RowNumber, ListingColumns.Quantity, $"Quantity '{text}' is not a whole number."));
         return null;
-    }
-
-    private static IReadOnlyList<string> ParseImagePaths(string? text, string imageBaseDirectory)
-    {
-        if (text is null)
-        {
-            return [];
-        }
-
-        // Trimming quotes supports paths pasted from Windows Explorer's "Copy as path".
-        return
-        [
-            .. text.Split(ImagePathSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(path => path.Trim('"'))
-                .Where(path => path.Length > 0)
-                .Select(path => Path.GetFullPath(path, imageBaseDirectory))
-        ];
     }
 
     private static ValidationError Error(int rowNumber, ColumnDefinition column, string message) =>

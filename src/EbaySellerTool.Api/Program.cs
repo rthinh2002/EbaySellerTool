@@ -2,9 +2,12 @@ using System.Text.Json.Serialization;
 using EbaySellerTool.Api.Batches;
 using EbaySellerTool.Api.Data;
 using EbaySellerTool.Api.Runs;
+using EbaySellerTool.Api.Scans;
 using EbaySellerTool.Api.Status;
+using EbaySellerTool.Api.Workspace;
 using EbaySellerTool.Core.DependencyInjection;
 using EbaySellerTool.Storage;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,10 +19,13 @@ builder.Services.AddLocalStorage();
 builder.Services.AddDbContext<SellerToolDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("EbaySellerTool")));
 
+builder.Services.Configure<WorkspaceOptions>(builder.Configuration.GetSection(WorkspaceOptions.SectionName));
+builder.Services.AddSingleton<WorkspaceFiles>();
 builder.Services.AddSingleton<BatchEvaluator>();
 builder.Services.AddSingleton<BatchMapper>();
 builder.Services.AddScoped<BatchService>();
 
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = ScanEndpoints.MaxUploadBytes);
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 
@@ -38,6 +44,8 @@ app.UseStatusCodePages();
 var api = app.MapGroup("/api");
 api.MapStatusEndpoints();
 api.MapBatchEndpoints();
+api.MapBatchImageEndpoints();
+api.MapScanEndpoints();
 api.MapRunEndpoints();
 
 app.Run();

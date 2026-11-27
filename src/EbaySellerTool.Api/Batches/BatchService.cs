@@ -117,6 +117,45 @@ public sealed class BatchService(SellerToolDbContext db, BatchEvaluator evaluato
         return await SaveAsync(batch, cancellationToken);
     }
 
+    /// <summary>Appends new cards (for example from a scan) after the batch's existing cards.</summary>
+    public async Task<BatchDetailsDto?> AddCardsAsync(int batchId, IReadOnlyList<BatchCard> newCards, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+
+        if (batch is null)
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var nextPosition = batch.Cards.Count == 0 ? 1 : batch.Cards.Max(card => card.Position) + 1;
+
+        foreach (var card in newCards)
+        {
+            card.Position = nextPosition++;
+            card.UpdatedAt = now;
+            batch.Cards.Add(card);
+        }
+
+        return await SaveAsync(batch, cancellationToken);
+    }
+
+    public async Task<BatchDetailsDto?> AttachImageAsync(int batchId, int cardId, string imagePath, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+        var card = batch?.Cards.FirstOrDefault(candidate => candidate.Id == cardId);
+
+        if (batch is null || card is null)
+        {
+            return null;
+        }
+
+        card.ImagePaths = string.Join(BatchCard.ImagePathSeparator, [.. card.GetImagePaths(), imagePath]);
+        card.UpdatedAt = timeProvider.GetUtcNow();
+
+        return await SaveAsync(batch, cancellationToken);
+    }
+
     private Task<Batch?> LoadAsync(int batchId, CancellationToken cancellationToken) =>
         db.Batches.Include(batch => batch.Cards).FirstOrDefaultAsync(batch => batch.Id == batchId, cancellationToken);
 
