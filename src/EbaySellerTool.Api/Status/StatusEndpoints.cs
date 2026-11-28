@@ -10,8 +10,7 @@ public static class StatusEndpoints
     {
         routes.MapGet("/status", GetStatusAsync);
 
-        routes.MapGet("/store-categories", (IStoreCategoryCache cache) =>
-            (cache.Load() ?? []).Select(category => category.Path));
+        routes.MapGet("/store-categories", (IStoreCategoryCache cache) => cache.LoadPaths());
 
         return routes;
     }

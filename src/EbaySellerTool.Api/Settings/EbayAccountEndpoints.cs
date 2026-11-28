@@ -23,7 +23,7 @@ public static class EbayAccountEndpoints
 
             if (missingSettings.Count > 0)
             {
-                return Conflict($"Add the eBay app keys to user-secrets first: {string.Join(", ", missingSettings)}.");
+                return ApiResults.ConflictProblem($"Add the eBay app keys to user-secrets first: {string.Join(", ", missingSettings)}.");
             }
 
             var attempt = signInService.Start();
@@ -64,7 +64,7 @@ public static class EbayAccountEndpoints
     {
         if (pendingSignIn.Find() is not { } attempt)
         {
-            return Conflict(NoPendingSignInMessage);
+            return ApiResults.ConflictProblem(NoPendingSignInMessage);
         }
 
         var result = await signInService.CompleteAsync(attempt, request.RedirectUrl ?? string.Empty, token);
@@ -90,8 +90,7 @@ public static class EbayAccountEndpoints
 
         if (requiredValues.Any(string.IsNullOrWhiteSpace))
         {
-            return Task.FromResult(Results.ValidationProblem(
-                new Dictionary<string, string[]> { ["location"] = ["Fill in the key, name, suburb, state and postcode."] }));
+            return Task.FromResult(ApiResults.FieldProblem("location", "Fill in the key, name, suburb, state and postcode."));
         }
 
         var location = new InventoryLocation(
@@ -118,13 +117,11 @@ public static class EbayAccountEndpoints
         }
         catch (EbayNotSignedInException exception)
         {
-            return Conflict(exception.Message);
+            return ApiResults.ConflictProblem(exception.Message);
         }
         catch (EbayApiException exception)
         {
             return Results.Problem(exception.Message, statusCode: StatusCodes.Status502BadGateway);
         }
     }
-
-    private static IResult Conflict(string message) => Results.Problem(message, statusCode: StatusCodes.Status409Conflict);
 }

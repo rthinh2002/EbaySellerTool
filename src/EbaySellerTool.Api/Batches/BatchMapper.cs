@@ -3,6 +3,7 @@ using EbaySellerTool.Core.Cards;
 using EbaySellerTool.Core.Configuration;
 using EbaySellerTool.Core.Descriptions;
 using EbaySellerTool.Core.Ebay;
+using EbaySellerTool.Core.Validation;
 using Microsoft.Extensions.Options;
 
 namespace EbaySellerTool.Api.Batches;
@@ -52,8 +53,11 @@ public sealed class BatchMapper(IListingDescriptionBuilder descriptionBuilder, I
         card.ListingId,
         card.ListingId is null ? null : EbayListingUrls.ForListing(card.ListingId, _ebay),
         evaluation.Status,
-        [.. evaluation.Errors.Select(error => new CardErrorDto(error.Column, error.Message))],
+        ToErrors(evaluation.Errors),
         evaluation.Listing is null ? null : ToPreview(evaluation.Listing));
+
+    public static IReadOnlyList<CardErrorDto> ToErrors(IEnumerable<ValidationError> errors) =>
+        [.. errors.Select(error => new CardErrorDto(error.Column, error.Message))];
 
     private CardPreviewDto ToPreview(CardListing listing) => new(
         listing.Sku,

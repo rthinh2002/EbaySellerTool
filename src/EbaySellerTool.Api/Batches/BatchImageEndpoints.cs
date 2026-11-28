@@ -23,13 +23,11 @@ public static class BatchImageEndpoints
     {
         if (!ListingLimits.SupportedImageExtensions.Contains(Path.GetExtension(file.FileName)))
         {
-            return Problem("file", "Choose a JPG, PNG, GIF, BMP, TIFF, WEBP, HEIC or AVIF image.");
+            return ApiResults.FieldProblem("file", "Choose a JPG, PNG, GIF, BMP, TIFF, WEBP, HEIC or AVIF image.");
         }
 
         var imagePath = await workspace.SaveImageAsync(file, token);
-        var batch = await service.AttachImageAsync(batchId, cardId, imagePath, token);
-
-        return batch is null ? Results.NotFound() : Results.Ok(batch);
+        return ApiResults.OkOrNotFound(await service.AttachImageAsync(batchId, cardId, imagePath, token));
     }
 
     private static async Task<IResult> AddScannedCardsAsync(
@@ -41,7 +39,7 @@ public static class BatchImageEndpoints
         {
             if (workspace.FindImage(scanned.ImageFile) is not { } imagePath)
             {
-                return Problem("cards", $"Card image '{scanned.ImageFile}' wasn't found. Scan the cards again.");
+                return ApiResults.FieldProblem("cards", $"Card image '{scanned.ImageFile}' wasn't found. Scan the cards again.");
             }
 
             cards.Add(new BatchCard
@@ -56,10 +54,6 @@ public static class BatchImageEndpoints
             });
         }
 
-        var batch = await service.AddCardsAsync(batchId, cards, token);
-        return batch is null ? Results.NotFound() : Results.Ok(batch);
+        return ApiResults.OkOrNotFound(await service.AddCardsAsync(batchId, cards, token));
     }
-
-    private static IResult Problem(string field, string message) =>
-        Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 }

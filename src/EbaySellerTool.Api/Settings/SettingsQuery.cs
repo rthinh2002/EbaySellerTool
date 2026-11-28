@@ -29,7 +29,7 @@ public sealed class SettingsQuery(
             GetListingSettings(),
             GetDescriptionTemplate(),
             await GetCardReadingAsync(cancellationToken),
-            [.. (storeCategoryCache.Load() ?? []).Select(category => category.Path)]);
+            storeCategoryCache.LoadPaths());
     }
 
     private ListingSettingsDto GetListingSettings()

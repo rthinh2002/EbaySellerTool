@@ -45,5 +45,5 @@ public sealed class ListingQuery(SellerToolDbContext db, BatchEvaluator evaluato
         EbayListingUrls.ForListing(card.ListingId!, _ebay),
         card.ListedAt,
         card.ListedAt is null || card.UpdatedAt > card.ListedAt,
-        [.. evaluation.Errors.Select(error => new CardErrorDto(error.Column, error.Message))]);
+        BatchMapper.ToErrors(evaluation.Errors));
 }

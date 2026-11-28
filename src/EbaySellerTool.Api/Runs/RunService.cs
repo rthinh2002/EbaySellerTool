@@ -157,9 +157,6 @@ public sealed class RunService(
         item.ListingId,
         item.ListingId is null ? null : EbayListingUrls.ForListing(item.ListingId, environment, _ebay.MarketplaceId),
         item.OfferId,
-        SplitMessages(item.Errors),
-        SplitMessages(item.Warnings));
-
-    private static IReadOnlyList<string> SplitMessages(string? messages) =>
-        messages?.Split(ListingRunItem.MessageSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        item.GetErrors(),
+        item.GetWarnings());
 }

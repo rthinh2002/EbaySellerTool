@@ -28,9 +28,7 @@ public sealed class EbayAccountChoices(IEbayAccountClient accountClient, IEbayLo
     private async Task<IReadOnlyList<ChoiceDto>> LoadPoliciesAsync(BusinessPolicyType type, CancellationToken cancellationToken) =>
         [.. (await accountClient.GetPoliciesAsync(type, cancellationToken)).Select(ToChoice)];
 
-    // Policies eBay created automatically already end with their ID, e.g. "No Return Accepted (240620161025)".
-    private static ChoiceDto ToChoice(BusinessPolicy policy) =>
-        new(policy.Id, policy.Name.Contains(policy.Id, StringComparison.Ordinal) ? policy.Name : $"{policy.Name} ({policy.Id})");
+    private static ChoiceDto ToChoice(BusinessPolicy policy) => new(policy.Id, policy.DisplayName);
 
     private static ChoiceDto ToChoice(InventoryLocation location) =>
         new(location.MerchantLocationKey, $"{location.Name} · {location.City} {location.StateOrProvince} {location.PostalCode}".Trim());

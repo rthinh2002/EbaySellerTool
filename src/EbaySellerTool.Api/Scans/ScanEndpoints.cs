@@ -35,7 +35,7 @@ public static class ScanEndpoints
     {
         if (files.Count == 0)
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["files"] = ["Choose at least one scan."] });
+            return ApiResults.FieldProblem("files", "Choose at least one scan.");
         }
 
         var results = new List<ScanResultDto>();
@@ -73,7 +73,7 @@ public static class ScanEndpoints
     {
         if (!recognitionOptions.Value.HasApiKey)
         {
-            return Results.Problem("Add an Anthropic API key to read card details.", statusCode: StatusCodes.Status409Conflict);
+            return ApiResults.ConflictProblem("Add an Anthropic API key to read card details.");
         }
 
         if (workspace.FindImage(fileName) is not { } imagePath)

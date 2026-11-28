@@ -31,8 +31,8 @@ public static class RunOutcomeRecorder
         Status = outcome.Status,
         ListingId = outcome.ListingId,
         OfferId = outcome.OfferId,
-        Errors = JoinMessages(outcome.Errors),
-        Warnings = JoinMessages(outcome.Warnings)
+        Errors = ListingRunItem.JoinMessages(outcome.Errors),
+        Warnings = ListingRunItem.JoinMessages(outcome.Warnings)
     };
 
     // listedAt is when the run read the cards, so an edit made while the run was going still shows as unsent.
@@ -42,7 +42,4 @@ public static class RunOutcomeRecorder
         card.OfferId = outcome.OfferId ?? card.OfferId;
         card.ListedAt = listedAt;
     }
-
-    private static string? JoinMessages(IReadOnlyList<string> messages) =>
-        messages.Count == 0 ? null : string.Join(ListingRunItem.MessageSeparator, messages);
 }

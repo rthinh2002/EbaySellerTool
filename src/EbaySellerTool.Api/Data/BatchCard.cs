@@ -38,4 +38,6 @@ public sealed class BatchCard
 
     public IReadOnlyList<string> GetImagePaths() =>
         ImagePaths?.Split(ImagePathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+
+    public void AddImagePath(string imagePath) => ImagePaths = string.Join(ImagePathSeparator, [.. GetImagePaths(), imagePath]);
 }

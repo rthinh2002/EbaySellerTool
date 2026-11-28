@@ -61,18 +61,14 @@ public sealed class BatchService(SellerToolDbContext db, BatchEvaluator evaluato
             return null;
         }
 
-        var nextPosition = batch.Cards.Count == 0 ? 1 : batch.Cards.Max(card => card.Position) + 1;
-        batch.Cards.Add(new BatchCard { Position = nextPosition, Quantity = DefaultQuantity, UpdatedAt = timeProvider.GetUtcNow() });
+        batch.Cards.Add(new BatchCard { Position = NextPosition(batch), Quantity = DefaultQuantity, UpdatedAt = timeProvider.GetUtcNow() });
 
         return await SaveAsync(batch, cancellationToken);
     }
 
     public async Task<BatchDetailsDto?> UpdateCardAsync(int batchId, int cardId, CardUpdateRequest request, CancellationToken cancellationToken)
     {
-        var batch = await LoadAsync(batchId, cancellationToken);
-        var card = batch?.Cards.FirstOrDefault(candidate => candidate.Id == cardId);
-
-        if (batch is null || card is null)
+        if (await LoadCardAsync(batchId, cardId, cancellationToken) is not (var batch, var card))
         {
             return null;
         }
@@ -105,10 +101,7 @@ public sealed class BatchService(SellerToolDbContext db, BatchEvaluator evaluato
 
     public async Task<BatchDetailsDto?> DeleteCardAsync(int batchId, int cardId, CancellationToken cancellationToken)
     {
-        var batch = await LoadAsync(batchId, cancellationToken);
-        var card = batch?.Cards.FirstOrDefault(candidate => candidate.Id == cardId);
-
-        if (batch is null || card is null)
+        if (await LoadCardAsync(batchId, cardId, cancellationToken) is not (var batch, var card))
         {
             return null;
         }
@@ -128,7 +121,7 @@ public sealed class BatchService(SellerToolDbContext db, BatchEvaluator evaluato
         }
 
         var now = timeProvider.GetUtcNow();
-        var nextPosition = batch.Cards.Count == 0 ? 1 : batch.Cards.Max(card => card.Position) + 1;
+        var nextPosition = NextPosition(batch);
 
         foreach (var card in newCards)
         {
@@ -142,15 +135,12 @@ public sealed class BatchService(SellerToolDbContext db, BatchEvaluator evaluato
 
     public async Task<BatchDetailsDto?> AttachImageAsync(int batchId, int cardId, string imagePath, CancellationToken cancellationToken)
     {
-        var batch = await LoadAsync(batchId, cancellationToken);
-        var card = batch?.Cards.FirstOrDefault(candidate => candidate.Id == cardId);
-
-        if (batch is null || card is null)
+        if (await LoadCardAsync(batchId, cardId, cancellationToken) is not (var batch, var card))
         {
             return null;
         }
 
-        card.ImagePaths = string.Join(BatchCard.ImagePathSeparator, [.. card.GetImagePaths(), imagePath]);
+        card.AddImagePath(imagePath);
         card.UpdatedAt = timeProvider.GetUtcNow();
 
         return await SaveAsync(batch, cancellationToken);
@@ -158,6 +148,17 @@ public sealed class BatchService(SellerToolDbContext db, BatchEvaluator evaluato
 
     private Task<Batch?> LoadAsync(int batchId, CancellationToken cancellationToken) =>
         db.Batches.Include(batch => batch.Cards).FirstOrDefaultAsync(batch => batch.Id == batchId, cancellationToken);
+
+    /// <returns>The batch and its card, or null when either doesn't exist.</returns>
+    private async Task<(Batch Batch, BatchCard Card)?> LoadCardAsync(int batchId, int cardId, CancellationToken cancellationToken)
+    {
+        var batch = await LoadAsync(batchId, cancellationToken);
+        var card = batch?.Cards.FirstOrDefault(candidate => candidate.Id == cardId);
+
+        return batch is null || card is null ? null : (batch, card);
+    }
+
+    private static int NextPosition(Batch batch) => batch.Cards.Count == 0 ? 1 : batch.Cards.Max(card => card.Position) + 1;
 
     private async Task<BatchDetailsDto> SaveAsync(Batch batch, CancellationToken cancellationToken)
     {
