@@ -39,6 +39,7 @@ The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySell
 ## API (EbaySellerTool.Api)
 
 - Minimal API, `http://localhost:5080` (launch profile `http`); all routes under `/api`. Enums are serialised as strings. Malformed request bodies return 400 (a `StatusCodeSelector` on the exception handler), not 500.
+- Endpoints build their common responses with `ApiResults`: `FieldProblem` (a 400 validation problem for one field), `ConflictProblem` (a 409 the seller can fix, such as a missing sign-in) and `OkOrNotFound`.
 - Configuration, later sources winning:
   1. Its own `appsettings.json` (connection string `EbaySellerTool`, `Ebay`, `ListingDefaults`).
   2. User-secrets. It shares the CLI's `UserSecretsId`, so eBay and Anthropic secrets are shared.
@@ -164,13 +165,14 @@ The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySell
 - `EbayRestClient` (`Http/`) adds the bearer token, `Accept`, marketplace and `Content-Language` headers, serialises with `EbayJson.Options`, and returns `EbayResponse<T>` (status, value, errors, Location). `EnsureSuccess(operation)` throws `EbayApiException` with eBay's messages. The named HttpClient `EbayApi` uses the standard resilience handler (retries on 429/5xx, 60 s per attempt, 3 min total). Polly logs are filtered to Error in the CLI.
 - `EbayInventoryClient` (bulk inventory items, offers, publish, find and update offer), `EbayLocationClient` (list and create a WAREHOUSE location), `EbayAccountClient` (list, create and opt in to business policies), and `EbayStoreClient` (`GET sell/stores/v1/store/categories`, flattened into `/Parent/Child` paths ordered by `order`; a 403 means the sign-in lacks `sell.stores`).
 - **Images:** in Production, `CachingImageUploader` wraps `EbayMediaImageUploader`, which posts multipart to `apim.../commerce/media/v1_beta/image/create_image_from_file` and reads `imageUrl` from the body or from `GET` on the Location URI. The cache is `IImageUrlCache` keyed by the file's SHA-256; the CLI stores it as `JsonFileImageUrlCache` in `%LOCALAPPDATA%\EbaySellerTool\image-cache.<env>.json`. In the Sandbox, `SandboxPlaceholderImageUploader` returns `Ebay:SandboxPlaceholderImageUrl` (by default a sample card image from this public repo on GitHub).
-- **Store categories:** `IStoreCategoryCatalog.RefreshAsync` fetches them and saves them through `IStoreCategoryCache` (the CLI's `JsonFileStoreCategoryCache`, `%LOCALAPPDATA%\EbaySellerTool\store-categories.<env>.json`). They are refreshed by `store-categories`, at the end of `setup`, and before a live `list`; a failed refresh just warns and keeps the saved copy. `StoreCategoryRule` validates offline against the saved copy (exact, case-sensitive match, with a hint when only the case differs) and is skipped if nothing has been saved yet. `ListingTemplateWriter` adds a Stop-style dropdown from the saved copy in the hidden `Lists` sheet, column B (column A holds conditions).
+- **Store categories:** `IStoreCategoryCatalog.RefreshAsync` fetches them and saves them through `IStoreCategoryCache` (the CLI's `JsonFileStoreCategoryCache`, `%LOCALAPPDATA%\EbaySellerTool\store-categories.<env>.json`). They are refreshed by `store-categories`, at the end of `setup`, and before a live `list`; a failed refresh just warns and keeps the saved copy. `StoreCategoryRule` validates offline against the saved copy (exact, case-sensitive match, with a hint when only the case differs) and is skipped if nothing has been saved yet. `ListingTemplateWriter` adds a Stop-style dropdown from the saved copy in the hidden `Lists` sheet, column B (column A holds conditions). `IStoreCategoryCache.LoadPaths()` (an extension) returns just the saved paths, or an empty list.
 - The host registers `ITokenStore`, `IImageUrlCache` and `IStoreCategoryCache`. Everything else comes from `AddEbaySellerToolCore`, including the listing pipeline.
 
 ## Setup (`ebaytool setup`)
 
 - Reads the fulfillment, payment and return policies for the marketplace. If business policies are off, it asks before opting in (or opts in with `--yes`). In the Sandbox it offers to create `SandboxTestPolicies` when none exist. With several policies it asks which to use (or takes the first with `--yes` or when it can't prompt).
 - `--fulfillment-policy`, `--payment-policy` and `--return-policy` choose a policy by ID or name without prompting.
+- Policies are shown by `BusinessPolicy.DisplayName` ("Name (ID)", unless eBay's name already ends with the ID); the app's Settings page uses the same label.
 - Chooses an existing inventory location, or creates `home` from `--postcode`, `--suburb` and `--state` (or prompts for them); the country comes from the marketplace ID.
 - Saves the IDs to `%LOCALAPPDATA%\EbaySellerTool\settings.<env>.json` under `ListingDefaults`. `Program.cs` loads that file after appsettings and user-secrets, so it overrides them.
 
@@ -239,7 +241,7 @@ ebaytool setup [--yes] [--postcode --suburb --state]
                                          Choose policies and location; saved per environment  (done)
 ```
 
-Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid input (missing file, wrong extension), `3` feature not available yet.
+Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid input (missing file, wrong extension), `3` feature not available yet. `setup` and `store-categories` run through `EbayCommandErrors.HandleAsync`: not signed in gives `2`, any other eBay failure gives `1`.
 
 ## Excel input format
 
@@ -299,6 +301,12 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
 - **2026-09-27**: Production setup done: Cards Postage (240621730025), eBay Managed Payments (240620167025), No Return Accepted (240620161025), and location `home` at Kurralta Park SA 5037. Added the `sell.stores` scope and the `store-categories` command; the owner needs to run `auth` again. Setup can choose policies by option. Refreshes no longer send scopes.
 - **2026-09-27**: Store categories are saved locally, StoreCategory is validated against them, and templates get a store category dropdown. The owner's store has YU-GI-OH! Singles, Pokemon Singles, Slabs, Playmats, POKEMON Accessories, Riftbound and Other. 121 unit tests.
 - **2026-09-27**: First real Production listing (Flame Chompers, item 398436829376), including Media API image upload. Workspace reorganised into `sheets/`, `scans/`, `images/`, `results/` and `dry-runs/`. `split` reads card details with Claude vision and fills the new rows. 122 unit tests.
+- **2026-11-28**: Behaviour-preserving refactor across the solution, removing duplicated code:
+  - Core: `ListingWorkbookLayout.FindCardsSheet`, `BusinessPolicy.DisplayName`, `IStoreCategoryCache.LoadPaths()`, `BulkResponseMatcher.FailWithResponseErrors`.
+  - Storage: `AppDataPaths.GetEnvironmentFilePath` names the per-environment files (names unchanged).
+  - API: `ApiResults` for shared responses, `BatchMapper.ToErrors`, `BatchCard.AddImagePath`, and `ListingRunItem` joining and splitting its own message columns.
+  - CLI: `EbayCommandErrors` for the eBay error handling in `setup` and `store-categories`.
+  - Checked by running 55 API requests and the local CLI commands against the old and new builds (throwaway database). Responses and output were identical. 187 backend tests.
 - **2026-11-28**: UI phase 4. Settings page and app settings in the database:
   - Migration `0003_CreateAppSettings`. A database configuration provider is layered last and reloads after each save.
   - Core consumers of listing defaults and the Claude key moved to `IOptionsMonitor`.
