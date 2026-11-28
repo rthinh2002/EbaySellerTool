@@ -1,9 +1,7 @@
 using System.CommandLine;
 using EbaySellerTool.Storage;
 using EbaySellerTool.Core.Configuration;
-using EbaySellerTool.Core.Ebay;
 using EbaySellerTool.Core.Ebay.Account;
-using EbaySellerTool.Core.Ebay.Auth;
 using EbaySellerTool.Core.Ebay.Inventory;
 using EbaySellerTool.Core.Ebay.Stores;
 using Microsoft.Extensions.Options;
@@ -30,7 +28,7 @@ internal sealed class SetupCommand(
         var stateOption = new Option<string?>("--state") { Description = "State of the new inventory location, e.g. NSW." };
         var policyOptions = Enum.GetValues<BusinessPolicyType>().ToDictionary(
             type => type,
-            type => new Option<string?>($"--{type.ToString().ToLowerInvariant()}-policy") { Description = $"ID or name of the {type.ToString().ToLowerInvariant()} policy to use." });
+            type => new Option<string?>($"--{PolicyTypeName(type)}-policy") { Description = $"ID or name of the {PolicyTypeName(type)} policy to use." });
 
         var command = new Command("setup", "Choose your business policies and inventory location for listings.")
         {
@@ -58,30 +56,22 @@ internal sealed class SetupCommand(
     {
         AnsiConsole.MarkupLineInterpolated($"Setting up eBay [bold]{_ebay.Environment}[/] ({_ebay.MarketplaceId}).");
 
-        try
-        {
-            var policies = await ChoosePoliciesAsync(answers, cancellationToken);
-            var location = policies is null ? null : await ChooseLocationAsync(answers, cancellationToken);
+        return await EbayCommandErrors.HandleAsync(() => SetUpAsync(answers, cancellationToken));
+    }
 
-            if (policies is null || location is null)
-            {
-                return ExitCodes.ValidationFailed;
-            }
+    private async Task<int> SetUpAsync(SetupAnswers answers, CancellationToken cancellationToken)
+    {
+        var policies = await ChoosePoliciesAsync(answers, cancellationToken);
+        var location = policies is null ? null : await ChooseLocationAsync(answers, cancellationToken);
 
-            SaveSettings(policies, location);
-            await StoreCategoryRefresh.TryRefreshAsync(storeCategoryCatalog, cancellationToken);
-            return ExitCodes.Success;
-        }
-        catch (EbayNotSignedInException exception)
+        if (policies is null || location is null)
         {
-            AnsiConsole.MarkupLineInterpolated($"[red]{exception.Message}[/]");
-            return ExitCodes.InvalidInput;
-        }
-        catch (EbayApiException exception)
-        {
-            AnsiConsole.MarkupLineInterpolated($"[red]{exception.Message}[/]");
             return ExitCodes.ValidationFailed;
         }
+
+        SaveSettings(policies, location);
+        await StoreCategoryRefresh.TryRefreshAsync(storeCategoryCatalog, cancellationToken);
+        return ExitCodes.Success;
     }
 
     private async Task<Dictionary<BusinessPolicyType, BusinessPolicy>?> ChoosePoliciesAsync(SetupAnswers answers, CancellationToken cancellationToken)
@@ -97,7 +87,7 @@ internal sealed class SetupCommand(
 
         foreach (var type in missingTypes)
         {
-            AnsiConsole.MarkupLineInterpolated($"[yellow]No {type.ToString().ToLowerInvariant()} policy found for {_ebay.MarketplaceId}.[/]");
+            AnsiConsole.MarkupLineInterpolated($"[yellow]No {PolicyTypeName(type)} policy found for {_ebay.MarketplaceId}.[/]");
         }
 
         if (missingTypes.Count > 0 && !await TryCreateSandboxPoliciesAsync(missingTypes, policiesByType, answers, cancellationToken))
@@ -130,7 +120,7 @@ internal sealed class SetupCommand(
 
         if (requested is null)
         {
-            return Choose(description, policies, DescribePolicy, answers);
+            return Choose(description, policies, policy => policy.DisplayName, answers);
         }
 
         var match = policies.FirstOrDefault(policy =>
@@ -138,17 +128,13 @@ internal sealed class SetupCommand(
 
         if (match is null)
         {
-            AnsiConsole.MarkupLineInterpolated($"[red]No {description} matches '{requested}'.[/] Available: {string.Join(", ", policies.Select(DescribePolicy))}");
+            AnsiConsole.MarkupLineInterpolated($"[red]No {description} matches '{requested}'.[/] Available: {string.Join(", ", policies.Select(policy => policy.DisplayName))}");
             return null;
         }
 
-        AnsiConsole.MarkupLineInterpolated($"Using {description}: [bold]{DescribePolicy(match)}[/]");
+        AnsiConsole.MarkupLineInterpolated($"Using {description}: [bold]{match.DisplayName}[/]");
         return match;
     }
-
-    // Policies auto-created by eBay already end with their ID, e.g. "No Return Accepted (240620161025)".
-    private static string DescribePolicy(BusinessPolicy policy) =>
-        policy.Name.Contains(policy.Id, StringComparison.Ordinal) ? policy.Name : $"{policy.Name} ({policy.Id})";
 
     private async Task<bool> TryCreateSandboxPoliciesAsync(
         IReadOnlyList<BusinessPolicyType> missingTypes,
@@ -165,7 +151,7 @@ internal sealed class SetupCommand(
         {
             var policy = await accountClient.CreatePolicyAsync(type, SandboxTestPolicies.Create(type, _ebay), cancellationToken);
             policiesByType[type] = [policy];
-            AnsiConsole.MarkupLineInterpolated($"[green]Created {type.ToString().ToLowerInvariant()} policy[/] {policy.Name}");
+            AnsiConsole.MarkupLineInterpolated($"[green]Created {PolicyTypeName(type)} policy[/] {policy.Name}");
         }
 
         return true;
@@ -295,6 +281,8 @@ internal sealed class SetupCommand(
         UserSettingsFile.SaveListingDefaults(_ebay.Environment, settings);
         AnsiConsole.MarkupLineInterpolated($"[green]Setup saved[/] to {UserSettingsFile.PathFor(_ebay.Environment)}");
     }
+
+    private static string PolicyTypeName(BusinessPolicyType type) => type.ToString().ToLowerInvariant();
 
     private static string DescribeLocation(InventoryLocation location) =>
         $"{location.Name} ({location.MerchantLocationKey}) {location.City} {location.StateOrProvince} {location.PostalCode}".Trim();

@@ -1,6 +1,4 @@
 using System.CommandLine;
-using EbaySellerTool.Core.Ebay;
-using EbaySellerTool.Core.Ebay.Auth;
 using EbaySellerTool.Core.Ebay.Stores;
 using EbaySellerTool.Core.Excel;
 using Spectre.Console;
@@ -21,26 +19,14 @@ internal sealed class StoreCategoriesCommand(IStoreCategoryCatalog storeCategory
         return command;
     }
 
-    private async Task<int> ExecuteAsync(CancellationToken cancellationToken)
-    {
-        try
+    private Task<int> ExecuteAsync(CancellationToken cancellationToken) =>
+        EbayCommandErrors.HandleAsync(async () =>
         {
             var categories = await storeCategoryCatalog.RefreshAsync(cancellationToken);
             Render(categories);
             AnsiConsole.MarkupLine("Saved for sheet validation and new templates.");
             return ExitCodes.Success;
-        }
-        catch (EbayNotSignedInException exception)
-        {
-            AnsiConsole.MarkupLineInterpolated($"[red]{exception.Message}[/]");
-            return ExitCodes.InvalidInput;
-        }
-        catch (EbayApiException exception)
-        {
-            AnsiConsole.MarkupLineInterpolated($"[red]{exception.Message}[/]");
-            return ExitCodes.ValidationFailed;
-        }
-    }
+        });
 
     private static void Render(IReadOnlyList<StoreCategory> categories)
     {
