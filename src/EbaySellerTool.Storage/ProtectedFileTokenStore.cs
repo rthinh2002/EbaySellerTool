@@ -37,5 +37,5 @@ public sealed class ProtectedFileTokenStore : ITokenStore
     }
 
     private static string GetFilePath(EbayEnvironment environment) =>
-        AppDataPaths.GetFilePath($"token.{environment.ToString().ToLowerInvariant()}.bin");
+        AppDataPaths.GetEnvironmentFilePath("token", environment, ".bin");
 }

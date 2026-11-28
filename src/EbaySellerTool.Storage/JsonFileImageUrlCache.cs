@@ -7,7 +7,7 @@ namespace EbaySellerTool.Storage;
 
 public sealed class JsonFileImageUrlCache(IOptions<EbayOptions> ebayOptions) : IImageUrlCache
 {
-    private readonly string _filePath = AppDataPaths.GetFilePath($"image-cache.{ebayOptions.Value.Environment.ToString().ToLowerInvariant()}.json");
+    private readonly string _filePath = AppDataPaths.GetEnvironmentFilePath("image-cache", ebayOptions.Value.Environment, ".json");
     private Dictionary<string, CachedImage>? _images;
 
     public async Task<CachedImage?> FindAsync(string contentHash, CancellationToken cancellationToken)

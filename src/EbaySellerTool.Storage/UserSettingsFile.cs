@@ -13,7 +13,7 @@ public static class UserSettingsFile
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     public static string PathFor(EbayEnvironment environment) =>
-        AppDataPaths.GetFilePath($"settings.{environment.ToString().ToLowerInvariant()}.json");
+        AppDataPaths.GetEnvironmentFilePath("settings", environment, ".json");
 
     public static void SaveListingDefaults(EbayEnvironment environment, IReadOnlyDictionary<string, string> values)
     {

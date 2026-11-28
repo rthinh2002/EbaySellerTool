@@ -1,3 +1,5 @@
+using EbaySellerTool.Core.Configuration;
+
 namespace EbaySellerTool.Storage;
 
 public static class AppDataPaths
@@ -11,4 +13,8 @@ public static class AppDataPaths
         Directory.CreateDirectory(Root);
         return Path.Combine(Root, fileName);
     }
+
+    /// <summary>A file kept separately per eBay environment, e.g. <c>token.sandbox.bin</c> for name "token" and extension ".bin".</summary>
+    public static string GetEnvironmentFilePath(string name, EbayEnvironment environment, string extension) =>
+        GetFilePath($"{name}.{environment.ToString().ToLowerInvariant()}{extension}");
 }

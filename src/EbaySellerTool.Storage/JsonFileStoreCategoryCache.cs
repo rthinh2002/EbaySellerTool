@@ -7,8 +7,7 @@ namespace EbaySellerTool.Storage;
 
 public sealed class JsonFileStoreCategoryCache(IOptions<EbayOptions> ebayOptions) : IStoreCategoryCache
 {
-    private readonly string _filePath =
-        AppDataPaths.GetFilePath($"store-categories.{ebayOptions.Value.Environment.ToString().ToLowerInvariant()}.json");
+    private readonly string _filePath = AppDataPaths.GetEnvironmentFilePath("store-categories", ebayOptions.Value.Environment, ".json");
 
     public IReadOnlyList<StoreCategory>? Load() =>
         File.Exists(_filePath) ? JsonSerializer.Deserialize<List<StoreCategory>>(File.ReadAllText(_filePath)) : null;
