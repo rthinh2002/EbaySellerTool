@@ -27,13 +27,9 @@ public sealed class PublishStep(IEbayInventoryClient inventoryClient) : IListing
                 job.AddWarnings(response.Warnings);
                 job.MarkListed(response.ListingId);
             }
-            else if (response is null || response.Errors.Count == 0)
-            {
-                job.Fail(BulkResponseMatcher.MissingResponseMessage);
-            }
             else
             {
-                job.Fail(response.Errors);
+                BulkResponseMatcher.FailWithResponseErrors(job, response);
             }
         }
     }

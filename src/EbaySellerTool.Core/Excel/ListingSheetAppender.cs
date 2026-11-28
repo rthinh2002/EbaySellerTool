@@ -8,7 +8,7 @@ public sealed class ListingSheetAppender : IListingSheetAppender
     public int AppendCardRows(string sheetPath, IReadOnlyList<ScannedCardRow> cards)
     {
         using var workbook = new XLWorkbook(sheetPath);
-        var sheet = workbook.TryGetWorksheet(ListingWorkbookLayout.CardsSheetName, out var cardsSheet) ? cardsSheet : workbook.Worksheet(1);
+        var sheet = ListingWorkbookLayout.FindCardsSheet(workbook);
         var columnNumbers = ReadColumnNumbers(sheet);
 
         if (!columnNumbers.TryGetValue(ListingColumns.Images.Key, out var imagesColumn))

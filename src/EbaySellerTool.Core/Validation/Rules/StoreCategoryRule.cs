@@ -10,8 +10,7 @@ namespace EbaySellerTool.Core.Validation.Rules;
 /// </summary>
 public sealed class StoreCategoryRule(IStoreCategoryCache storeCategoryCache) : IListingRule
 {
-    private readonly Lazy<IReadOnlyList<string>?> _knownPaths = new(() =>
-        storeCategoryCache.Load()?.Select(category => category.Path).ToList());
+    private readonly Lazy<IReadOnlyList<string>> _knownPaths = new(storeCategoryCache.LoadPaths);
 
     public IEnumerable<ValidationError> Validate(CardListing listing)
     {

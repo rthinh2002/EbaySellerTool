@@ -28,6 +28,7 @@ public sealed class ClaudeCardRecognizer(IOptionsMonitor<CardRecognitionOptions>
         """;
 
     private static readonly string[] Fields = ["game", "cardName", "setName", "cardNumber", "rarity", "language"];
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly Lock _clientLock = new();
 
@@ -161,6 +162,4 @@ public sealed class ClaudeCardRecognizer(IOptionsMonitor<CardRecognitionOptions>
 
     private static AnthropicClient CreateClient(string apiKey) =>
         string.IsNullOrWhiteSpace(apiKey) ? new AnthropicClient() : new AnthropicClient { ApiKey = apiKey };
-
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 }

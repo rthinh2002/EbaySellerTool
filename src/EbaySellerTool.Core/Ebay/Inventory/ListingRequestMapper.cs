@@ -73,5 +73,4 @@ public sealed class ListingRequestMapper(
 
     private static string[] SplitAspectValues(string value) =>
         value.Split(ListingColumns.ImagePathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
 }

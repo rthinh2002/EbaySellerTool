@@ -28,8 +28,7 @@ public sealed class ListingTemplateWriter(IStoreCategoryCache storeCategoryCache
         // Warning (not Stop) so short codes like "NM" can still be typed in.
         AddDropdown(cardsSheet, ListingColumns.CardCondition, listsSheet, ConditionListColumn, CardConditions.AllDisplayNames, XLErrorStyle.Warning);
 
-        var storeCategoryPaths = storeCategoryCache.Load()?.Select(category => category.Path).ToList() ?? [];
-        AddDropdown(cardsSheet, ListingColumns.StoreCategory, listsSheet, StoreCategoryListColumn, storeCategoryPaths, XLErrorStyle.Stop);
+        AddDropdown(cardsSheet, ListingColumns.StoreCategory, listsSheet, StoreCategoryListColumn, storeCategoryCache.LoadPaths(), XLErrorStyle.Stop);
 
         workbook.SaveAs(filePath);
     }

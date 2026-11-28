@@ -5,7 +5,7 @@ namespace EbaySellerTool.Core.Ebay.Http;
 
 public sealed record EbayResponse<TValue>(HttpStatusCode StatusCode, TValue? Value, IReadOnlyList<EbayError> Errors, Uri? Location)
 {
-    public bool IsSuccess => (int)StatusCode is >= 200 and < 300;
+    public bool IsSuccess => IsSuccessStatus(StatusCode);
 
     public bool HasErrorId(int errorId) => Errors.Any(error => error.ErrorId == errorId);
 
@@ -27,11 +27,12 @@ public sealed record EbayResponse<TValue>(HttpStatusCode StatusCode, TValue? Val
     /// </remarks>
     internal static EbayResponse<TValue> Create(HttpStatusCode statusCode, string content, Uri? location)
     {
-        var isSuccess = (int)statusCode is >= 200 and < 300;
-        var errors = isSuccess ? [] : Deserialize<EbayErrorEnvelope>(content)?.Errors ?? [];
+        var errors = IsSuccessStatus(statusCode) ? [] : Deserialize<EbayErrorEnvelope>(content)?.Errors ?? [];
 
         return new EbayResponse<TValue>(statusCode, Deserialize<TValue>(content), errors, location);
     }
+
+    private static bool IsSuccessStatus(HttpStatusCode statusCode) => (int)statusCode is >= 200 and < 300;
 
     private static T? Deserialize<T>(string content)
     {

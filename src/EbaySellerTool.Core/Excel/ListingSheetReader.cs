@@ -11,7 +11,7 @@ public sealed class ListingSheetReader : IListingSheetReader
         using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var workbook = new XLWorkbook(stream);
 
-        var worksheet = FindCardsWorksheet(workbook);
+        var worksheet = ListingWorkbookLayout.FindCardsSheet(workbook);
         var headerRow = worksheet.FirstRowUsed();
 
         if (headerRow is null)
@@ -28,11 +28,6 @@ public sealed class ListingSheetReader : IListingSheetReader
 
         return new ListingSheet([.. headers.Values], rows);
     }
-
-    private static IXLWorksheet FindCardsWorksheet(XLWorkbook workbook) =>
-        workbook.TryGetWorksheet(ListingWorkbookLayout.CardsSheetName, out var worksheet)
-            ? worksheet
-            : workbook.Worksheet(1);
 
     private static Dictionary<int, string> ReadHeaders(IXLRow headerRow) =>
         headerRow.CellsUsed()

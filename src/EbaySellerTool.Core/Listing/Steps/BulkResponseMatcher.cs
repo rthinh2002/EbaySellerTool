@@ -20,4 +20,17 @@ internal static class BulkResponseMatcher
 
         return jobs.Select(job => (job, jobKey(job) is { } key ? responsesByKey.GetValueOrDefault(key) : null));
     }
+
+    /// <summary>Fails the job with eBay's errors for it, or with <see cref="MissingResponseMessage"/> when eBay gave none.</summary>
+    public static void FailWithResponseErrors(ListingJob job, BulkItemResponse? response)
+    {
+        if (response is null || response.Errors.Count == 0)
+        {
+            job.Fail(MissingResponseMessage);
+        }
+        else
+        {
+            job.Fail(response.Errors);
+        }
+    }
 }

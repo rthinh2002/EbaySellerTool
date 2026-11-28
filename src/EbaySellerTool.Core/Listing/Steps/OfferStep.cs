@@ -38,7 +38,7 @@ public sealed class OfferStep(IEbayInventoryClient inventoryClient, IListingRequ
 
         if (existingOffer is null)
         {
-            FailWithCreateErrors(job, failedCreateResponse);
+            BulkResponseMatcher.FailWithResponseErrors(job, failedCreateResponse);
             return;
         }
 
@@ -55,18 +55,6 @@ public sealed class OfferStep(IEbayInventoryClient inventoryClient, IListingRequ
         if (existingOffer.ListingId is not null)
         {
             job.MarkRevised(existingOffer.ListingId);
-        }
-    }
-
-    private static void FailWithCreateErrors(ListingJob job, OfferResponse? failedCreateResponse)
-    {
-        if (failedCreateResponse is null || failedCreateResponse.Errors.Count == 0)
-        {
-            job.Fail(BulkResponseMatcher.MissingResponseMessage);
-        }
-        else
-        {
-            job.Fail(failedCreateResponse.Errors);
         }
     }
 }
