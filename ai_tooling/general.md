@@ -39,7 +39,13 @@ The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySell
 ## API (EbaySellerTool.Api)
 
 - Minimal API, `http://localhost:5080` (launch profile `http`); all routes under `/api`. Enums are serialised as strings. Malformed request bodies return 400 (a `StatusCodeSelector` on the exception handler), not 500.
-- Configuration: its own `appsettings.json` (connection string `EbaySellerTool`, `Ebay`, `ListingDefaults`), then user-secrets (same `UserSecretsId` as the CLI, so eBay and Anthropic secrets are shared), then the setup settings file via `AddUserSettings()`.
+- Configuration, later sources winning:
+  1. Its own `appsettings.json` (connection string `EbaySellerTool`, `Ebay`, `ListingDefaults`).
+  2. User-secrets. It shares the CLI's `UserSecretsId`, so eBay and Anthropic secrets are shared.
+  3. The CLI setup file, via `AddUserSettings()`.
+  4. Settings saved in the app (`dbo.AppSettings`, via `AddDatabaseSettings()`).
+
+  Core reads values that can change at runtime (`ListingDefaultsOptions`, `CardRecognitionOptions`) through `IOptionsMonitor`, so saved settings apply without a restart. `EbayOptions` (environment, marketplace) stays static.
 - **Data** (`Data/`): `Batch` → `BatchCard` (columns mirror the Excel sheet; `ImagePaths` holds absolute paths joined with `|`), `ListingRun` → `ListingRunItem` (a stored copy of Core's `ListingOutcome`). `SellerToolDbContext` maps them; EF Core is used for data access only, never to create or migrate the schema.
 - **Batches** (`Batches/`): `BatchCardRows.ToListingRow` presents a stored card as a sheet row (card ID = row number), so `BatchEvaluator` runs Core's parser and every validation rule, including batch rules like duplicate SKUs. Each card gets a `CardStatus` (`NeedsAttention` when it has errors, else `Listed` when it has a listing ID, else `Ready`) and a preview (generated SKU and title, condition, description HTML). Every write endpoint returns the whole re-evaluated batch.
 - Endpoints: `GET /status`, `GET /store-categories`, `GET /runs?take=`, `GET|POST /batches`, `GET|PUT|DELETE /batches/{id}`, `POST /batches/{id}/cards`, `PUT|DELETE /batches/{id}/cards/{cardId}`, `POST /batches/{id}/cards/bulk-update` (null fields unchanged), `GET /cards/{cardId}/images/{index}` (serves only paths stored on the card).
@@ -52,9 +58,30 @@ The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySell
 
   Progress lives only in memory (`RunProgressStore`, fed by `IProgress<ListingProgress>`). On startup, runs still Queued/Running from an earlier process are marked Failed ("interrupted"). `GET /runs?take=` lists runs with their status and counts. `GET /runs/{id}` returns details, live progress and items; it is projected so the plan isn't loaded on every poll. `GET /runs/{id}/dry-run-plan` returns the plan JSON.
 - **Listings** (`Listings/`): `GET /listings` returns every card with a `ListingId`, across batches, newest first, with `HasUnsentChanges` (`UpdatedAt > ListedAt`) and current validation errors. The UI edits price and quantity through `bulk-update`, then starts one run per batch with those `cardIds`.
+- **Settings** (`Settings/`, phase 4): settings chosen in the app are rows in `dbo.AppSettings (Scope, Name, Value, IsProtected, UpdatedAt)`.
+  - `Name` is the configuration key (`SettingKeys`, e.g. `ListingDefaults:PaymentPolicyId`).
+  - `Scope` is `Shared`, or the eBay environment for per-environment keys (policies and location).
+  - Secrets (`CardRecognition:ApiKey`) are DPAPI-encrypted with Storage's `ProtectedSecrets`, and the API never returns them; `ApiKeySource` says where the key comes from.
+
+  How the settings are read and written:
+  - `DatabaseSettingsProvider` (plain `SqlClient`, because configuration is built before DI) loads the rows for `Shared` and the current environment. If the table is missing it fails with a "run the migrations" message.
+  - `AppSettingsStore` writes through EF and then calls `ISettingsReloader.Reload()`. A blank value deletes the row, so the lower configuration layers apply again.
+  - `SettingsQuery` reports the settings in effect.
+
+  Endpoints, under `/settings`:
+  - `GET /` returns all settings.
+  - `PUT /listing` saves the category, policies and location.
+  - `PUT|DELETE /description-template` saves the template, or resets to the built-in one. `POST /description-template/preview` renders a template on `DescriptionTemplates.SampleListing`.
+  - `PUT|DELETE /card-reading` saves or removes the Anthropic key.
+  - `POST /ebay/sign-in` returns the consent URL; `PendingSignIn` keeps one attempt for 15 minutes. `POST /ebay/sign-in/complete {redirectUrl}` finishes it.
+  - `GET /ebay/account` returns the policies and locations to choose from, with `businessPoliciesEnabled: false` when business policies are off. `POST /ebay/business-policies/opt-in` turns them on.
+  - `POST /ebay/locations` creates an inventory location on eBay. `POST /ebay/store-categories/refresh` refreshes the store categories.
+  - eBay failures map to 409 (not signed in) or 502 (eBay's error).
+
+  The eBay token stays in the DPAPI file (`ITokenStore`) because it's a credential rather than a setting. Store categories stay in their JSON cache, which is shared with the CLI.
 - **Workspace** (`Workspace/`): `WorkspaceOptions.Root` (config `Workspace:Root`, default `%LOCALAPPDATA%\EbaySellerTool\workspace`) holds `scans/` and `images/`. `WorkspaceFiles` saves uploads with a timestamp prefix and a sanitised name, and finds images by **plain file name only**, so requests can't reach other paths.
 
-**Data decision (owner, 2026-11-28): no Excel in the app.** All app data lives in the database; image files live in the workspace and are referenced from the database. The CLI still reads and writes sheets, and Core's Excel code stays for the CLI. Don't add Excel import or export to the API or UI. Settings (policies, location, template and so on) move into the database in phase 4.
+**Data decision (owner, 2026-11-28): no Excel in the app.** All app data lives in the database; image files live in the workspace and are referenced from the database. The CLI still reads and writes sheets, and Core's Excel code stays for the CLI. Don't add Excel import or export to the API or UI. Settings chosen in the app (policies, location, category, template, Claude key) are stored in the database too (phase 4).
 
 ## Database and migrations (EbaySellerTool.Migrations)
 
@@ -119,7 +146,12 @@ The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySell
 
 ## Sign-in (Core/Ebay/Auth)
 
-- **Authorization-code grant.** `ebaytool auth` opens `EbayOAuthClient.BuildConsentUrl` (random `state`, `prompt=login`). The user pastes the address of the page they land on after clicking Agree. `AuthorizationRedirect` extracts and URL-decodes `code` and checks `state`. The code is then exchanged at `/identity/v1/oauth2/token` (Basic auth with ClientId:ClientSecret, `redirect_uri` = RuName).
+- **Authorization-code grant**, shared by `ebaytool auth` and the app's Settings page through `IEbaySignInService`:
+  1. `Start()` builds the consent URL (`EbayOAuthClient.BuildConsentUrl`, random `state`, `prompt=login`).
+  2. The user pastes the address of the page they land on after clicking Agree.
+  3. `CompleteAsync` parses it with `AuthorizationRedirect`, which extracts and URL-decodes `code` and checks `state`. It exchanges the code at `/identity/v1/oauth2/token` (Basic auth with ClientId:ClientSecret, `redirect_uri` = RuName) and saves the token.
+
+  `SignInResult.CanPasteAgain` separates a wrong paste, which can be retried, from eBay rejecting the code, which needs a new attempt. eBay's RuName accept page must be https, so a localhost redirect isn't possible and the paste step stays.
 - Scopes (`EbayScopes.All`): `api_scope`, `sell.inventory` (also covers the Media API), `sell.account`, `sell.stores` (store categories). Refreshes send **no** scope parameter, so eBay reuses the consented scopes; adding a scope therefore only needs a new `auth` for the calls that use it.
 - `EbayToken` holds the access token (about 2 h) and refresh token (about 18 months). `ITokenStore` persists it. The CLI implements it as `ProtectedFileTokenStore`: DPAPI-encrypted, in `%LOCALAPPDATA%\EbaySellerTool\token.<env>.bin`.
 - `IAccessTokenProvider` loads the token, refreshes it 5 minutes before expiry and saves it. It throws `EbayNotSignedInException` when there is no token or the refresh token has expired.
@@ -144,7 +176,7 @@ The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySell
 
 ## Listing defaults
 
-`ListingDefaults`: `CategoryId`, `MerchantLocationKey`, `FulfillmentPolicyId`, `PaymentPolicyId`, `ReturnPolicyId`, `DescriptionTemplatePath`. Bound to `ListingDefaultsOptions`. All except the template are required for live listing; `GetMissingRequiredSettings()` reports the gaps, and `setup` fills them in.
+`ListingDefaults`: `CategoryId`, `MerchantLocationKey`, `FulfillmentPolicyId`, `PaymentPolicyId`, `ReturnPolicyId`, `DescriptionTemplatePath`, `DescriptionTemplate` (template text from the app; takes precedence over the path). Bound to `ListingDefaultsOptions`. All except the templates are required for live listing; `GetMissingRequiredSettings()` reports the gaps, and `setup` or the app's Settings page fills them in.
 
 ## Listing pipeline (Core/Listing)
 
@@ -154,7 +186,7 @@ The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySell
 - An `EbayApiException` (the whole request failed) fails only the jobs in that batch; later batches still run.
 - eBay access goes through `IEbayInventoryClient` and `IImageUploader`. The steps are registered in DI in pipeline order (`AddListingPipeline`); registration order is run order.
 - `ListingRequestMapper` turns a `CardListing` into eBay `InventoryItemRequest` / `OfferRequest` DTOs (`Ebay/Inventory/Models`, serialised with `EbayJson.Options`).
-- `ListingDescriptionBuilder` fills an HTML template (the embedded `Descriptions/DefaultDescriptionTemplate.html`, or `DescriptionTemplatePath`) with `{{Title}}`, `{{Game}}`, `{{CardName}}`, `{{SetName}}`, `{{CardNumber}}`, `{{Rarity}}`, `{{Language}}`, `{{Condition}}`, `{{Details}}` (list of filled-in fields) and `{{Description}}` (the row's own text). Values are HTML-encoded.
+- `ListingDescriptionBuilder` fills an HTML template with `{{Title}}`, `{{Game}}`, `{{CardName}}`, `{{SetName}}`, `{{CardNumber}}`, `{{Rarity}}`, `{{Language}}`, `{{Condition}}`, `{{Details}}` (list of filled-in fields) and `{{Description}}` (the row's own text); the list is `DescriptionTemplates.Placeholders`. Values are HTML-encoded. `DescriptionTemplates.Resolve` picks the template in this order: `DescriptionTemplate` text, then the `DescriptionTemplatePath` file, then the embedded `Descriptions/DefaultDescriptionTemplate.html`. The builder caches the result per setting value. `Build(listing, template)` renders a template that hasn't been saved, for previews.
 - `DryRunPlanner` builds the exact bulk requests without calling eBay. Local `file:///` URIs stand in for image URLs.
 - `ListingReportWriter` writes `results_<sheet>_<timestamp>.xlsx`: Row, SKU, Title, Status (colour-coded), Listing ID, Listing URL (hyperlink), Offer ID, Errors, Warnings.
 
@@ -253,7 +285,7 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
 | Script-based migrations (`EbaySellerTool.Migrations`) | Done |
 | UI phase 2: scan upload with progressive Claude reading, add to batch, card photo upload | Done |
 | UI phase 3: listing runs (dry run, live, in the background with progress) and Listings screen (edit and revise) | Done; verified in Sandbox |
-| UI phase 4: Settings stored in the database (sign-in, policies, store categories, template, Claude key) | Planned |
+| UI phase 4: Settings page (eBay sign-in, policies, location, category, store categories, description template, Claude key), stored in the database | Done |
 
 ## Changelog
 
@@ -267,6 +299,15 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
 - **2026-09-27**: Production setup done: Cards Postage (240621730025), eBay Managed Payments (240620167025), No Return Accepted (240620161025), and location `home` at Kurralta Park SA 5037. Added the `sell.stores` scope and the `store-categories` command; the owner needs to run `auth` again. Setup can choose policies by option. Refreshes no longer send scopes.
 - **2026-09-27**: Store categories are saved locally, StoreCategory is validated against them, and templates get a store category dropdown. The owner's store has YU-GI-OH! Singles, Pokemon Singles, Slabs, Playmats, POKEMON Accessories, Riftbound and Other. 121 unit tests.
 - **2026-09-27**: First real Production listing (Flame Chompers, item 398436829376), including Media API image upload. Workspace reorganised into `sheets/`, `scans/`, `images/`, `results/` and `dry-runs/`. `split` reads card details with Claude vision and fills the new rows. 122 unit tests.
+- **2026-11-28**: UI phase 4. Settings page and app settings in the database:
+  - Migration `0003_CreateAppSettings`. A database configuration provider is layered last and reloads after each save.
+  - Core consumers of listing defaults and the Claude key moved to `IOptionsMonitor`.
+  - `IEbaySignInService`, now used by `ebaytool auth` too.
+  - Template text setting with preview. The Claude key is stored DPAPI-encrypted.
+  - Endpoints for policies, locations, business-policy opt-in and store-category refresh.
+  - `EbayOptions.CountryCode`.
+  - Sign-in error messages now point to Settings.
+  - Tested on a throwaway Sandbox instance; the real settings were only read. 183 backend tests, 26 UI tests.
 - **2026-11-28**: UI phase 3. Listing runs from the app:
   - Runs execute in a background queue with live progress (`IListingStep.Name`, `IListingService.ListAsync` with `IProgress<ListingProgress>`), plus a dry-run plan.
   - New pages: run list, run details (polls every 1.5 s while active) and Listings, where edits are sent to eBay as revisions.

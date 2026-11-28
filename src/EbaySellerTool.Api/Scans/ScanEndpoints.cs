@@ -68,7 +68,7 @@ public static class ScanEndpoints
         string fileName,
         WorkspaceFiles workspace,
         ICardRecognizer recognizer,
-        IOptions<CardRecognitionOptions> recognitionOptions,
+        IOptionsSnapshot<CardRecognitionOptions> recognitionOptions,
         CancellationToken token)
     {
         if (!recognitionOptions.Value.HasApiKey)

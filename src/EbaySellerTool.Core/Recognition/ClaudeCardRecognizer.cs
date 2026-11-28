@@ -10,7 +10,7 @@ using OpenCvSharp;
 namespace EbaySellerTool.Core.Recognition;
 
 /// <summary>Reads card details from a card photo with Claude's vision, returning them as structured JSON.</summary>
-public sealed class ClaudeCardRecognizer(IOptions<CardRecognitionOptions> recognitionOptions) : ICardRecognizer
+public sealed class ClaudeCardRecognizer(IOptionsMonitor<CardRecognitionOptions> recognitionOptions) : ICardRecognizer
 {
     private const int MaxOutputTokens = 1024;
     private const int JpegQuality = 90;
@@ -29,14 +29,18 @@ public sealed class ClaudeCardRecognizer(IOptions<CardRecognitionOptions> recogn
 
     private static readonly string[] Fields = ["game", "cardName", "setName", "cardNumber", "rarity", "language"];
 
-    private readonly CardRecognitionOptions _options = recognitionOptions.Value;
-    private readonly Lazy<AnthropicClient> _client = new(() => CreateClient(recognitionOptions.Value));
+    private readonly Lock _clientLock = new();
+
+    // The API key can change in Settings while the app runs; a new client is made only when it does.
+    private (string ApiKey, AnthropicClient Client)? _cachedClient;
+
+    private CardRecognitionOptions Options => recognitionOptions.CurrentValue;
 
     public async Task<CardRecognitionResult> RecognizeAsync(string imagePath, CancellationToken cancellationToken)
     {
         try
         {
-            var response = await _client.Value.Beta.Messages.Create(CreateRequest(EncodeImage(imagePath)), cancellationToken);
+            var response = await CurrentClient().Beta.Messages.Create(CreateRequest(EncodeImage(imagePath)), cancellationToken);
             return ReadResult(response);
         }
         catch (AnthropicApiException exception)
@@ -47,7 +51,7 @@ public sealed class ClaudeCardRecognizer(IOptions<CardRecognitionOptions> recogn
 
     private MessageCreateParams CreateRequest(string base64Jpeg) => new()
     {
-        Model = _options.Model,
+        Model = Options.Model,
         MaxTokens = MaxOutputTokens,
         // Server-side fallback: if the model declines, eBay-listing work shouldn't just stop.
         Betas = [AnthropicBeta.ServerSideFallback2026_07_01],
@@ -106,7 +110,7 @@ public sealed class ClaudeCardRecognizer(IOptions<CardRecognitionOptions> recogn
             throw new InvalidDataException($"Could not read image {imagePath}.");
         }
 
-        using var resized = ShrinkToMaxSide(image, _options.MaxImageSide);
+        using var resized = ShrinkToMaxSide(image, Options.MaxImageSide);
         Cv2.ImEncode(".jpg", resized, out var jpeg, new ImageEncodingParam(ImwriteFlags.JpegQuality, JpegQuality));
 
         return Convert.ToBase64String(jpeg);
@@ -139,8 +143,24 @@ public sealed class ClaudeCardRecognizer(IOptions<CardRecognitionOptions> recogn
         };
     }
 
-    private static AnthropicClient CreateClient(CardRecognitionOptions options) =>
-        string.IsNullOrWhiteSpace(options.ApiKey) ? new AnthropicClient() : new AnthropicClient { ApiKey = options.ApiKey };
+    private AnthropicClient CurrentClient()
+    {
+        var apiKey = Options.ApiKey;
+
+        lock (_clientLock)
+        {
+            if (_cachedClient is not { } cached || cached.ApiKey != apiKey)
+            {
+                cached = (apiKey, CreateClient(apiKey));
+                _cachedClient = cached;
+            }
+
+            return cached.Client;
+        }
+    }
+
+    private static AnthropicClient CreateClient(string apiKey) =>
+        string.IsNullOrWhiteSpace(apiKey) ? new AnthropicClient() : new AnthropicClient { ApiKey = apiKey };
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 }

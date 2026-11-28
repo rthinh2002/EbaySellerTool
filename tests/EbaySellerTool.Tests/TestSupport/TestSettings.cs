@@ -31,8 +31,8 @@ internal static class TestSettings
 
     public static ListingRequestMapper CreateRequestMapper() => new(
         Options.Create(Ebay()),
-        Options.Create(ListingDefaults()),
-        new ListingDescriptionBuilder(Options.Create(ListingDefaults())));
+        new TestOptionsMonitor<ListingDefaultsOptions>(ListingDefaults()),
+        new ListingDescriptionBuilder(new TestOptionsMonitor<ListingDefaultsOptions>(ListingDefaults())));
 
     public static ServiceProvider CreateCoreServices(IStoreCategoryCache? storeCategoryCache = null) =>
         new ServiceCollection()

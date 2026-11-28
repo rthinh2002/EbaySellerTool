@@ -1,18 +1,13 @@
 using System.CommandLine;
 using System.Diagnostics;
-using System.Security.Cryptography;
 using EbaySellerTool.Core.Configuration;
-using EbaySellerTool.Core.Ebay;
 using EbaySellerTool.Core.Ebay.Auth;
 using Microsoft.Extensions.Options;
 using Spectre.Console;
 
 namespace EbaySellerTool.Cli.Commands;
 
-internal sealed class AuthCommand(
-    IEbayOAuthClient oauthClient,
-    ITokenStore tokenStore,
-    IOptions<EbayOptions> ebayOptions) : ICliCommand
+internal sealed class AuthCommand(IEbaySignInService signInService, IOptions<EbayOptions> ebayOptions) : ICliCommand
 {
     private readonly EbayOptions _ebay = ebayOptions.Value;
 
@@ -26,7 +21,7 @@ internal sealed class AuthCommand(
 
     private async Task<int> ExecuteAsync(CancellationToken cancellationToken)
     {
-        var missingSettings = _ebay.ActiveCredentials.GetMissingSettings(_ebay.Environment);
+        var missingSettings = signInService.GetMissingAppSettings();
 
         if (missingSettings.Count > 0)
         {
@@ -35,25 +30,39 @@ internal sealed class AuthCommand(
             return ExitCodes.InvalidInput;
         }
 
-        var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        var consentUrl = oauthClient.BuildConsentUrl(state);
+        var attempt = signInService.Start();
 
-        ShowInstructions(consentUrl);
-        OpenInBrowser(consentUrl);
+        ShowInstructions(attempt.ConsentUrl);
+        OpenInBrowser(attempt.ConsentUrl);
 
-        var redirect = AskForRedirect(state);
-        var token = await ExchangeCodeAsync(redirect, cancellationToken);
+        var result = await CompleteAsync(attempt, cancellationToken);
 
-        if (token is null)
+        if (!result.IsSuccess)
         {
+            AnsiConsole.MarkupLineInterpolated($"[red]{result.Error}[/]");
             return ExitCodes.InvalidInput;
         }
 
-        await tokenStore.SaveAsync(_ebay.Environment, token, cancellationToken);
         AnsiConsole.MarkupLineInterpolated(
-            $"[green]Signed in to eBay {_ebay.Environment}.[/] The sign-in lasts until {token.RefreshTokenExpiresAt.LocalDateTime:d MMM yyyy}.");
+            $"[green]Signed in to eBay {_ebay.Environment}.[/] The sign-in lasts until {result.ExpiresAt!.Value.LocalDateTime:d MMM yyyy}.");
 
         return ExitCodes.Success;
+    }
+
+    private async Task<SignInResult> CompleteAsync(SignInAttempt attempt, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            var pastedAddress = AnsiConsole.Ask<string>("Address of the page after clicking Agree:");
+            var result = await signInService.CompleteAsync(attempt, pastedAddress, cancellationToken);
+
+            if (result.IsSuccess || !result.CanPasteAgain)
+            {
+                return result;
+            }
+
+            AnsiConsole.MarkupLineInterpolated($"[red]{result.Error}[/]");
+        }
     }
 
     private void ShowInstructions(Uri consentUrl)
@@ -80,41 +89,6 @@ internal sealed class AuthCommand(
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             AnsiConsole.MarkupLine("[yellow]Couldn't open a browser automatically; use the link above.[/]");
-        }
-    }
-
-    private static AuthorizationRedirect AskForRedirect(string expectedState)
-    {
-        while (true)
-        {
-            var pastedUrl = AnsiConsole.Ask<string>("Address of the page after clicking Agree:");
-
-            if (!AuthorizationRedirect.TryParse(pastedUrl, out var redirect))
-            {
-                AnsiConsole.MarkupLine("[red]That address doesn't contain an eBay authorization code.[/] Copy the whole address bar and try again.");
-            }
-            else if (redirect!.State is not null && redirect.State != expectedState)
-            {
-                AnsiConsole.MarkupLine("[red]That address is from a different sign-in attempt.[/] Use the page opened by this command.");
-            }
-            else
-            {
-                return redirect;
-            }
-        }
-    }
-
-    private async Task<EbayToken?> ExchangeCodeAsync(AuthorizationRedirect redirect, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await oauthClient.ExchangeAuthorizationCodeAsync(redirect.Code, cancellationToken);
-        }
-        catch (EbayApiException exception)
-        {
-            AnsiConsole.MarkupLineInterpolated($"[red]{exception.Message}[/]");
-            AnsiConsole.MarkupLine("The code is only valid for about 5 minutes. Run [bold]ebaytool auth[/] again if it expired.");
-            return null;
         }
     }
 }

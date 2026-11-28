@@ -11,6 +11,7 @@ public sealed class SellerToolDbContext(DbContextOptions<SellerToolDbContext> op
     public DbSet<BatchCard> BatchCards => Set<BatchCard>();
     public DbSet<ListingRun> ListingRuns => Set<ListingRun>();
     public DbSet<ListingRunItem> ListingRunItems => Set<ListingRunItem>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +48,13 @@ public sealed class SellerToolDbContext(DbContextOptions<SellerToolDbContext> op
             run.Ignore(r => r.IsActive);
             run.HasOne(r => r.Batch).WithMany().HasForeignKey(r => r.BatchId).OnDelete(DeleteBehavior.Cascade);
             run.HasMany(r => r.Items).WithOne().HasForeignKey(i => i.ListingRunId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AppSetting>(setting =>
+        {
+            setting.HasKey(s => new { s.Scope, s.Name });
+            setting.Property(s => s.Scope).HasMaxLength(20);
+            setting.Property(s => s.Name).HasMaxLength(200);
         });
 
         modelBuilder.Entity<ListingRunItem>(item =>

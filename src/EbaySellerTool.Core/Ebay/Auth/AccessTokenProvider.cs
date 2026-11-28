@@ -23,7 +23,7 @@ public sealed class AccessTokenProvider(
         try
         {
             _token ??= await tokenStore.LoadAsync(_environment, cancellationToken)
-                ?? throw new EbayNotSignedInException($"Not signed in to eBay {_environment}. Run 'ebaytool auth' first.");
+                ?? throw new EbayNotSignedInException($"Not signed in to eBay {_environment}. Sign in from Settings in the app, or run 'ebaytool auth'.");
 
             if (IsAboutToExpire(_token.AccessTokenExpiresAt))
             {
@@ -42,7 +42,7 @@ public sealed class AccessTokenProvider(
     {
         if (IsAboutToExpire(token.RefreshTokenExpiresAt))
         {
-            throw new EbayNotSignedInException($"Your eBay {_environment} sign-in has expired. Run 'ebaytool auth' again.");
+            throw new EbayNotSignedInException($"Your eBay {_environment} sign-in has expired. Sign in again from Settings in the app, or run 'ebaytool auth'.");
         }
 
         var refreshedToken = await oauthClient.RefreshAsync(token, cancellationToken);

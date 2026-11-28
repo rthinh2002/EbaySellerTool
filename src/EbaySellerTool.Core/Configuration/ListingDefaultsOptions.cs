@@ -10,8 +10,11 @@ public sealed class ListingDefaultsOptions
     public string PaymentPolicyId { get; set; } = string.Empty;
     public string ReturnPolicyId { get; set; } = string.Empty;
 
-    /// <summary>Optional HTML description template. The built-in template is used when blank.</summary>
+    /// <summary>Optional HTML description template file. The built-in template is used when this and <see cref="DescriptionTemplate"/> are blank.</summary>
     public string DescriptionTemplatePath { get; set; } = string.Empty;
+
+    /// <summary>Optional HTML description template text (set from the app's Settings); takes precedence over <see cref="DescriptionTemplatePath"/>.</summary>
+    public string DescriptionTemplate { get; set; } = string.Empty;
 
     public IReadOnlyList<string> GetMissingRequiredSettings()
     {

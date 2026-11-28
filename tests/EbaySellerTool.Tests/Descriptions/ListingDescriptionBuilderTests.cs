@@ -1,6 +1,6 @@
+using EbaySellerTool.Core.Configuration;
 using EbaySellerTool.Core.Descriptions;
 using EbaySellerTool.Tests.TestSupport;
-using Microsoft.Extensions.Options;
 
 namespace EbaySellerTool.Tests.Descriptions;
 
@@ -54,6 +54,49 @@ public class ListingDescriptionBuilderTests
         Assert.Equal("<h1>Blue-Eyes White Dragon</h1><span>Near Mint or Better</span>", html);
     }
 
+    [Fact]
+    public void Build_TemplateTextSet_TakesPrecedenceOverFile()
+    {
+        var options = TestSettings.ListingDefaults("missing-file.html");
+        options.DescriptionTemplate = "<b>{{CardName}}</b>";
+
+        var html = new ListingDescriptionBuilder(new TestOptionsMonitor<ListingDefaultsOptions>(options)).Build(TestListings.Valid());
+
+        Assert.Equal("<b>Blue-Eyes White Dragon</b>", html);
+    }
+
+    [Fact]
+    public void Build_TemplateChangedWhileRunning_UsesNewTemplate()
+    {
+        var monitor = new TestOptionsMonitor<ListingDefaultsOptions>(TestSettings.ListingDefaults());
+        var builder = new ListingDescriptionBuilder(monitor);
+        builder.Build(TestListings.Valid());
+
+        monitor.CurrentValue = TestSettings.ListingDefaults();
+        monitor.CurrentValue.DescriptionTemplate = "<i>{{Rarity}}</i>";
+
+        Assert.Equal("<i>Ultra Rare</i>", builder.Build(TestListings.Valid()));
+    }
+
+    [Fact]
+    public void Build_WithGivenTemplate_IgnoresConfiguredTemplate()
+    {
+        var html = CreateBuilder().Build(TestListings.Valid(), "{{CardNumber}}");
+
+        Assert.Equal("LOB-EN001", html);
+    }
+
+    [Fact]
+    public void Build_EveryListedPlaceholder_IsReplaced()
+    {
+        var template = string.Concat(DescriptionTemplates.Placeholders.Select(name => $"{{{{{name}}}}}"));
+
+        var html = CreateBuilder().Build(DescriptionTemplates.SampleListing, template);
+
+        Assert.DoesNotContain("{{", html);
+        Assert.Contains("Flame Chompers", html);
+    }
+
     private static ListingDescriptionBuilder CreateBuilder(string templatePath = "") =>
-        new(Options.Create(TestSettings.ListingDefaults(templatePath)));
+        new(new TestOptionsMonitor<ListingDefaultsOptions>(TestSettings.ListingDefaults(templatePath)));
 }

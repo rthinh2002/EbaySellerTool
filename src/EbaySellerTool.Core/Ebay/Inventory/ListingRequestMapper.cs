@@ -11,14 +11,13 @@ namespace EbaySellerTool.Core.Ebay.Inventory;
 
 public sealed class ListingRequestMapper(
     IOptions<EbayOptions> ebayOptions,
-    IOptions<ListingDefaultsOptions> listingDefaults,
+    IOptionsMonitor<ListingDefaultsOptions> listingDefaults,
     IListingDescriptionBuilder descriptionBuilder) : IListingRequestMapper
 {
     private const string FixedPriceFormat = "FIXED_PRICE";
     private const string GoodTilCancelledDuration = "GTC";
 
     private readonly EbayOptions _ebay = ebayOptions.Value;
-    private readonly ListingDefaultsOptions _defaults = listingDefaults.Value;
 
     public InventoryItemRequest MapInventoryItem(CardListing listing, IReadOnlyList<string> imageUrls) => new(
         Sku: listing.Sku,
@@ -28,17 +27,22 @@ public sealed class ListingRequestMapper(
         ConditionDescriptors: [EbayCardConditions.ToConditionDescriptor(listing.Condition)],
         Availability: new InventoryAvailability(new ShipToLocationAvailability(listing.Quantity)));
 
-    public OfferRequest MapOffer(CardListing listing) => new(
-        Sku: listing.Sku,
-        MarketplaceId: _ebay.MarketplaceId,
-        Format: FixedPriceFormat,
-        ListingDuration: GoodTilCancelledDuration,
-        AvailableQuantity: listing.Quantity,
-        CategoryId: listing.CategoryId ?? _defaults.CategoryId,
-        ListingPolicies: new ListingPolicies(_defaults.FulfillmentPolicyId, _defaults.PaymentPolicyId, _defaults.ReturnPolicyId),
-        PricingSummary: new PricingSummary(new Amount(listing.Price.ToString("0.00", CultureInfo.InvariantCulture), _ebay.Currency)),
-        MerchantLocationKey: _defaults.MerchantLocationKey,
-        StoreCategoryNames: listing.StoreCategory is null ? null : [StoreCategoryPaths.Normalize(listing.StoreCategory)]);
+    public OfferRequest MapOffer(CardListing listing)
+    {
+        var defaults = listingDefaults.CurrentValue;
+
+        return new OfferRequest(
+            Sku: listing.Sku,
+            MarketplaceId: _ebay.MarketplaceId,
+            Format: FixedPriceFormat,
+            ListingDuration: GoodTilCancelledDuration,
+            AvailableQuantity: listing.Quantity,
+            CategoryId: listing.CategoryId ?? defaults.CategoryId,
+            ListingPolicies: new ListingPolicies(defaults.FulfillmentPolicyId, defaults.PaymentPolicyId, defaults.ReturnPolicyId),
+            PricingSummary: new PricingSummary(new Amount(listing.Price.ToString("0.00", CultureInfo.InvariantCulture), _ebay.Currency)),
+            MerchantLocationKey: defaults.MerchantLocationKey,
+            StoreCategoryNames: listing.StoreCategory is null ? null : [StoreCategoryPaths.Normalize(listing.StoreCategory)]);
+    }
 
     private static Dictionary<string, IReadOnlyList<string>> BuildAspects(CardListing listing)
     {

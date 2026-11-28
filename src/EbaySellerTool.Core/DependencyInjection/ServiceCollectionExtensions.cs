@@ -66,6 +66,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(EbayOAuthClient.HttpClientName);
         services.AddSingleton<IEbayOAuthClient, EbayOAuthClient>();
         services.AddSingleton<IAccessTokenProvider, AccessTokenProvider>();
+        services.AddSingleton<IEbaySignInService, EbaySignInService>();
     }
 
     private static void AddEbayApiClients(this IServiceCollection services)

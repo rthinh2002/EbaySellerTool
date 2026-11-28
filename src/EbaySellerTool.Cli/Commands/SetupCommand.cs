@@ -249,7 +249,7 @@ internal sealed class SetupCommand(
             return null;
         }
 
-        return new InventoryLocation(DefaultLocationKey, DefaultLocationName, suburb, state.ToUpperInvariant(), postcode, MarketplaceCountryCode());
+        return new InventoryLocation(DefaultLocationKey, DefaultLocationName, suburb, state.ToUpperInvariant(), postcode, _ebay.CountryCode);
     }
 
     private static bool Confirm(string question, SetupAnswers answers)
@@ -295,9 +295,6 @@ internal sealed class SetupCommand(
         UserSettingsFile.SaveListingDefaults(_ebay.Environment, settings);
         AnsiConsole.MarkupLineInterpolated($"[green]Setup saved[/] to {UserSettingsFile.PathFor(_ebay.Environment)}");
     }
-
-    // Marketplace IDs are "EBAY_" followed by the country code, e.g. EBAY_AU.
-    private string MarketplaceCountryCode() => _ebay.MarketplaceId.Split('_').Last();
 
     private static string DescribeLocation(InventoryLocation location) =>
         $"{location.Name} ({location.MerchantLocationKey}) {location.City} {location.StateOrProvince} {location.PostalCode}".Trim();

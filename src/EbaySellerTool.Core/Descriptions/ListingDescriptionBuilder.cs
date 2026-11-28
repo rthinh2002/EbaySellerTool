@@ -5,18 +5,19 @@ using Microsoft.Extensions.Options;
 
 namespace EbaySellerTool.Core.Descriptions;
 
-/// <summary>
-/// Fills an HTML template's <c>{{Placeholder}}</c> tokens with the card's details.
-/// Placeholders: Title, Game, CardName, SetName, CardNumber, Rarity, Language, Condition, Details, Description.
-/// </summary>
-public sealed class ListingDescriptionBuilder(IOptions<ListingDefaultsOptions> listingDefaults) : IListingDescriptionBuilder
+/// <summary>Fills an HTML template's <c>{{Placeholder}}</c> tokens (see <see cref="DescriptionTemplates.Placeholders"/>) with the card's details.</summary>
+public sealed class ListingDescriptionBuilder(IOptionsMonitor<ListingDefaultsOptions> listingDefaults) : IListingDescriptionBuilder
 {
-    private const string DefaultTemplateResourceName = "EbaySellerTool.Core.Descriptions.DefaultDescriptionTemplate.html";
     private const string HtmlLineBreak = "\n";
 
-    private readonly Lazy<string> _template = new(() => LoadTemplate(listingDefaults.Value.DescriptionTemplatePath));
+    private readonly Lock _templateLock = new();
 
-    public string Build(CardListing listing)
+    // The template only changes when the settings do, so it is read once per setting value rather than per card.
+    private (string Text, string Path, string Template)? _cachedTemplate;
+
+    public string Build(CardListing listing) => Build(listing, CurrentTemplate());
+
+    public string Build(CardListing listing, string template)
     {
         var placeholders = new Dictionary<string, string>
         {
@@ -33,8 +34,26 @@ public sealed class ListingDescriptionBuilder(IOptions<ListingDefaultsOptions> l
         };
 
         return placeholders.Aggregate(
-            _template.Value,
+            template,
             (html, placeholder) => html.Replace($"{{{{{placeholder.Key}}}}}", placeholder.Value, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string CurrentTemplate()
+    {
+        var options = listingDefaults.CurrentValue;
+
+        lock (_templateLock)
+        {
+            if (_cachedTemplate is not { } cached
+                || cached.Text != options.DescriptionTemplate
+                || cached.Path != options.DescriptionTemplatePath)
+            {
+                cached = (options.DescriptionTemplate, options.DescriptionTemplatePath, DescriptionTemplates.Resolve(options));
+                _cachedTemplate = cached;
+            }
+
+            return cached.Template;
+        }
     }
 
     private static string BuildDetailsList(CardListing listing)
@@ -63,17 +82,4 @@ public sealed class ListingDescriptionBuilder(IOptions<ListingDefaultsOptions> l
             : $"<p>{Encode(description).ReplaceLineEndings("<br>")}</p>";
 
     private static string Encode(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
-
-    private static string LoadTemplate(string templatePath) =>
-        string.IsNullOrWhiteSpace(templatePath)
-            ? ReadDefaultTemplate()
-            : File.ReadAllText(Path.GetFullPath(templatePath));
-
-    private static string ReadDefaultTemplate()
-    {
-        using var stream = typeof(ListingDescriptionBuilder).Assembly.GetManifestResourceStream(DefaultTemplateResourceName)
-            ?? throw new InvalidOperationException($"Embedded resource '{DefaultTemplateResourceName}' is missing.");
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
 }

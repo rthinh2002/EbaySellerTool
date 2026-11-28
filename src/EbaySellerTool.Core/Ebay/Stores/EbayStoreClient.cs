@@ -14,7 +14,7 @@ public sealed class EbayStoreClient(EbayRestClient restClient) : IEbayStoreClien
 
         if (response.StatusCode == HttpStatusCode.Forbidden)
         {
-            throw new EbayNotSignedInException("Your eBay sign-in doesn't include access to your Store. Run 'ebaytool auth' again.");
+            throw new EbayNotSignedInException("Your eBay sign-in doesn't include access to your Store. Sign in again from Settings in the app, or run 'ebaytool auth'.");
         }
 
         var categories = response.EnsureSuccess("Reading store categories").Value?.StoreCategories ?? [];

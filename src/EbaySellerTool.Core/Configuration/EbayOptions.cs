@@ -22,4 +22,7 @@ public sealed class EbayOptions
 
     /// <summary>The <c>Content-Language</c> header value eBay expects, e.g. "en-AU" for locale "en_AU".</summary>
     public string ContentLanguage => Locale.Replace('_', '-');
+
+    /// <summary>The marketplace's country, e.g. "AU": marketplace IDs are "EBAY_" followed by the country code.</summary>
+    public string CountryCode => MarketplaceId.Split('_').Last();
 }

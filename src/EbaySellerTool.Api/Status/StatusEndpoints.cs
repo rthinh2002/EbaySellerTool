@@ -18,8 +18,8 @@ public static class StatusEndpoints
 
     private static async Task<StatusDto> GetStatusAsync(
         IOptions<EbayOptions> ebayOptions,
-        IOptions<ListingDefaultsOptions> listingDefaults,
-        IOptions<CardRecognitionOptions> recognitionOptions,
+        IOptionsSnapshot<ListingDefaultsOptions> listingDefaults,
+        IOptionsSnapshot<CardRecognitionOptions> recognitionOptions,
         SignInStatusReader signInReader,
         IStoreCategoryCache storeCategoryCache,
         CancellationToken cancellationToken)

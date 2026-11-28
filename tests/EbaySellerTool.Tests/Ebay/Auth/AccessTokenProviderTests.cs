@@ -55,19 +55,6 @@ public class AccessTokenProviderTests
         Assert.Contains("expired", exception.Message);
     }
 
-    private sealed class InMemoryTokenStore : ITokenStore
-    {
-        public EbayToken? Token { get; set; }
-
-        public Task<EbayToken?> LoadAsync(EbayEnvironment environment, CancellationToken cancellationToken) => Task.FromResult(Token);
-
-        public Task SaveAsync(EbayEnvironment environment, EbayToken token, CancellationToken cancellationToken)
-        {
-            Token = token;
-            return Task.CompletedTask;
-        }
-    }
-
     private sealed class FakeOAuthClient : IEbayOAuthClient
     {
         public int RefreshCount { get; private set; }
