@@ -43,6 +43,8 @@ public sealed class SellerToolDbContext(DbContextOptions<SellerToolDbContext> op
         modelBuilder.Entity<ListingRun>(run =>
         {
             run.Property(r => r.Environment).HasConversion<string>().HasMaxLength(20);
+            run.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            run.Ignore(r => r.IsActive);
             run.HasOne(r => r.Batch).WithMany().HasForeignKey(r => r.BatchId).OnDelete(DeleteBehavior.Cascade);
             run.HasMany(r => r.Items).WithOne().HasForeignKey(i => i.ListingRunId).OnDelete(DeleteBehavior.Cascade);
         });

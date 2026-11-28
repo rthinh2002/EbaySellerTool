@@ -10,6 +10,8 @@ namespace EbaySellerTool.Core.Listing.Steps;
 /// </summary>
 public sealed class OfferStep(IEbayInventoryClient inventoryClient, IListingRequestMapper requestMapper) : IListingStep
 {
+    public string Name => "Creating offers";
+
     public async Task ExecuteAsync(IReadOnlyList<ListingJob> jobs, CancellationToken cancellationToken)
     {
         var requestsBySku = jobs.ToDictionary(job => job.Sku, job => requestMapper.MapOffer(job.Listing), StringComparer.Ordinal);

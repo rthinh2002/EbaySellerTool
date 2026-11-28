@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using EbaySellerTool.Api.Batches;
 using EbaySellerTool.Api.Data;
+using EbaySellerTool.Api.Listings;
 using EbaySellerTool.Api.Runs;
 using EbaySellerTool.Api.Scans;
 using EbaySellerTool.Api.Status;
@@ -24,6 +25,14 @@ builder.Services.AddSingleton<WorkspaceFiles>();
 builder.Services.AddSingleton<BatchEvaluator>();
 builder.Services.AddSingleton<BatchMapper>();
 builder.Services.AddScoped<BatchService>();
+builder.Services.AddSingleton<SignInStatusReader>();
+builder.Services.AddSingleton<LiveListingReadiness>();
+builder.Services.AddSingleton<RunQueue>();
+builder.Services.AddSingleton<RunProgressStore>();
+builder.Services.AddScoped<RunService>();
+builder.Services.AddScoped<RunExecutor>();
+builder.Services.AddHostedService<RunWorker>();
+builder.Services.AddScoped<ListingQuery>();
 
 builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = ScanEndpoints.MaxUploadBytes);
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -47,6 +56,7 @@ api.MapBatchEndpoints();
 api.MapBatchImageEndpoints();
 api.MapScanEndpoints();
 api.MapRunEndpoints();
+api.MapListingEndpoints();
 
 app.Run();
 

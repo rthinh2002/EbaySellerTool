@@ -6,6 +6,8 @@ public sealed class PublishStep(IEbayInventoryClient inventoryClient) : IListing
 {
     private const string MissingOfferMessage = "No eBay offer was created for this item.";
 
+    public string Name => "Publishing listings";
+
     public async Task ExecuteAsync(IReadOnlyList<ListingJob> jobs, CancellationToken cancellationToken)
     {
         var publishableJobs = FailJobsWithoutOffer(jobs);

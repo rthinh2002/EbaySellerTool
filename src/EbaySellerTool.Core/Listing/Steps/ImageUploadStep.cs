@@ -4,6 +4,8 @@ namespace EbaySellerTool.Core.Listing.Steps;
 
 public sealed class ImageUploadStep(IImageUploader imageUploader) : IListingStep
 {
+    public string Name => "Uploading images";
+
     public async Task ExecuteAsync(IReadOnlyList<ListingJob> jobs, CancellationToken cancellationToken)
     {
         foreach (var job in jobs)

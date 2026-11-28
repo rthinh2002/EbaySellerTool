@@ -1,5 +1,4 @@
 using EbaySellerTool.Core.Configuration;
-using EbaySellerTool.Core.Ebay.Auth;
 using EbaySellerTool.Core.Ebay.Stores;
 using Microsoft.Extensions.Options;
 
@@ -21,22 +20,20 @@ public static class StatusEndpoints
         IOptions<EbayOptions> ebayOptions,
         IOptions<ListingDefaultsOptions> listingDefaults,
         IOptions<CardRecognitionOptions> recognitionOptions,
-        ITokenStore tokenStore,
+        SignInStatusReader signInReader,
         IStoreCategoryCache storeCategoryCache,
-        TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
         var ebay = ebayOptions.Value;
         var defaults = listingDefaults.Value;
-        var token = await tokenStore.LoadAsync(ebay.Environment, cancellationToken);
-        var isSignedIn = token is not null && token.RefreshTokenExpiresAt > timeProvider.GetUtcNow();
+        var signIn = await signInReader.ReadAsync(cancellationToken);
 
         return new StatusDto(
             ebay.Environment,
             ebay.MarketplaceId,
             ebay.Currency,
-            isSignedIn,
-            token?.RefreshTokenExpiresAt,
+            signIn.IsSignedIn,
+            signIn.ExpiresAt,
             defaults.GetMissingRequiredSettings(),
             new ListingDefaultsDto(defaults.CategoryId, defaults.FulfillmentPolicyId, defaults.PaymentPolicyId, defaults.ReturnPolicyId, defaults.MerchantLocationKey),
             recognitionOptions.Value.HasApiKey,

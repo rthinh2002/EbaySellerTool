@@ -145,18 +145,38 @@ public class ListingServiceTests
         Assert.Equal(ListingStatus.Listed, result.Outcomes[25].Status);
     }
 
-    private Task<ListingRunResult> ListAsync(params CardListing[] listings)
+    [Fact]
+    public async Task ListAsync_WithProgress_ReportsEachStepAndFinish()
+    {
+        var reports = new List<ListingProgress>();
+        var cards = Enumerable.Range(1, 26).Select(index => Card($"SKU{index}", index + 1)).ToArray();
+
+        await CreateService().ListAsync(cards, new SynchronousProgress(reports.Add), CancellationToken.None);
+
+        Assert.Equal(9, reports.Count);
+        Assert.Equal(new ListingProgress(0, 26, "Uploading images"), reports[0]);
+        Assert.Equal(new ListingProgress(25, 26, "Uploading images"), reports[4]);
+        Assert.Equal(new ListingProgress(26, 26, "Finished"), reports[^1]);
+    }
+
+    private Task<ListingRunResult> ListAsync(params CardListing[] listings) =>
+        CreateService().ListAsync(listings, progress: null, CancellationToken.None);
+
+    private ListingService CreateService()
     {
         var mapper = TestSettings.CreateRequestMapper();
-        var service = new ListingService(
+        return new ListingService(
         [
             new ImageUploadStep(_imageUploader),
             new InventoryItemStep(_inventoryClient, mapper),
             new OfferStep(_inventoryClient, mapper),
             new PublishStep(_inventoryClient)
         ]);
+    }
 
-        return service.ListAsync(listings, CancellationToken.None);
+    private sealed class SynchronousProgress(Action<ListingProgress> onReport) : IProgress<ListingProgress>
+    {
+        public void Report(ListingProgress value) => onReport(value);
     }
 
     private static CardListing Card(string sku, int rowNumber, params string[] imageFileNames) =>

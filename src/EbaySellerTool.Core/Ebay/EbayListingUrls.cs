@@ -13,13 +13,16 @@ public static class EbayListingUrls
         ["EBAY_GB"] = "https://www.ebay.co.uk/itm/"
     };
 
-    public static string? ForListing(string listingId, EbayOptions options)
+    public static string? ForListing(string listingId, EbayOptions options) =>
+        ForListing(listingId, options.Environment, options.MarketplaceId);
+
+    public static string? ForListing(string listingId, EbayEnvironment environment, string marketplaceId)
     {
-        if (options.Environment == EbayEnvironment.Sandbox)
+        if (environment == EbayEnvironment.Sandbox)
         {
             return SandboxItemBaseUrl + listingId;
         }
 
-        return ProductionItemBaseUrls.TryGetValue(options.MarketplaceId, out var baseUrl) ? baseUrl + listingId : null;
+        return ProductionItemBaseUrls.TryGetValue(marketplaceId, out var baseUrl) ? baseUrl + listingId : null;
     }
 }

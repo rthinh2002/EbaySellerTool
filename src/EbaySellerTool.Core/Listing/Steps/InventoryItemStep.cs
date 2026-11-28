@@ -4,6 +4,8 @@ namespace EbaySellerTool.Core.Listing.Steps;
 
 public sealed class InventoryItemStep(IEbayInventoryClient inventoryClient, IListingRequestMapper requestMapper) : IListingStep
 {
+    public string Name => "Creating inventory items";
+
     public async Task ExecuteAsync(IReadOnlyList<ListingJob> jobs, CancellationToken cancellationToken)
     {
         var requests = jobs.Select(job => requestMapper.MapInventoryItem(job.Listing, job.ImageUrls)).ToList();
