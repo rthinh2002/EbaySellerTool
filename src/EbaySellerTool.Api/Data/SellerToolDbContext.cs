@@ -62,7 +62,6 @@ public sealed class SellerToolDbContext(DbContextOptions<SellerToolDbContext> op
             suggestion.Property(s => s.SuggestedPrice).HasPrecision(18, 2);
             suggestion.Property(s => s.LowestTotal).HasPrecision(18, 2);
             suggestion.Property(s => s.HighestTotal).HasPrecision(18, 2);
-            suggestion.Property(s => s.SearchUrl).HasMaxLength(1000);
         });
 
         modelBuilder.Entity<AppSetting>(setting =>

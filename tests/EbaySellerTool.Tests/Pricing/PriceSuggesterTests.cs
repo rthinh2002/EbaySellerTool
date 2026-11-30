@@ -85,7 +85,6 @@ public class PriceSuggesterTests
 
         Assert.False(suggestion.HasPrice);
         Assert.Equal(0, suggestion.ListingCount);
-        Assert.StartsWith("https://www.ebay.com.au/sch/i.html?_nkw=Riftbound%20Evelynn%20Consuming", suggestion.SearchUrl);
     }
 
     private Task<PriceSuggestion> SuggestAsync() =>

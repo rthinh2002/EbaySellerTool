@@ -4,7 +4,9 @@ using EbaySellerTool.Api.Pricing;
 using EbaySellerTool.Core.Ebay;
 using EbaySellerTool.Core.Pricing;
 using Microsoft.EntityFrameworkCore;
+using EbaySellerTool.Tests.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace EbaySellerTool.Tests.Api;
@@ -23,7 +25,7 @@ public sealed class PriceSuggestionServiceTests : IDisposable
 
     public PriceSuggestionServiceTests()
     {
-        _service = new PriceSuggestionService(_db, _suggester, new FakeTimeProvider(), NullLogger<PriceSuggestionService>.Instance);
+        _service = new PriceSuggestionService(_db, _suggester, Options.Create(TestSettings.Ebay()), new FakeTimeProvider(), NullLogger<PriceSuggestionService>.Instance);
         _db.Batches.Add(new Batch
         {
             Id = BatchId,
@@ -109,8 +111,8 @@ public sealed class PriceSuggestionServiceTests : IDisposable
 
             var query = PriceSuggestionQuery.Build(game, cardName, cardNumber)!;
             return Task.FromResult(Price is null
-                ? new PriceSuggestion(query, null, 0, null, null, null)
-                : new PriceSuggestion(query, Price, 7, 3.00m, 6.50m, "https://www.ebay.com.au/sch/i.html?_nkw=x"));
+                ? new PriceSuggestion(query, null, 0, null, null)
+                : new PriceSuggestion(query, Price, 7, 3.00m, 6.50m));
         }
     }
 }

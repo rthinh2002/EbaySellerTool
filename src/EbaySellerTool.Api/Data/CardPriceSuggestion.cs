@@ -15,7 +15,6 @@ public sealed class CardPriceSuggestion
     public int ListingCount { get; set; }
     public decimal? LowestTotal { get; set; }
     public decimal? HighestTotal { get; set; }
-    public string? SearchUrl { get; set; }
     public string? Error { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
@@ -27,7 +26,6 @@ public sealed class CardPriceSuggestion
         ListingCount = suggestion.ListingCount;
         LowestTotal = suggestion.LowestTotal;
         HighestTotal = suggestion.HighestTotal;
-        SearchUrl = suggestion.SearchUrl;
         Error = null;
         UpdatedAt = now;
     }
@@ -40,7 +38,6 @@ public sealed class CardPriceSuggestion
         ListingCount = 0;
         LowestTotal = null;
         HighestTotal = null;
-        SearchUrl = null;
         Error = error;
         UpdatedAt = now;
     }

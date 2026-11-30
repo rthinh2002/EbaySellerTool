@@ -1,14 +1,20 @@
 using EbaySellerTool.Api.Batches;
 using EbaySellerTool.Api.Data;
+using EbaySellerTool.Core.Configuration;
 using EbaySellerTool.Core.Ebay;
 using EbaySellerTool.Core.Pricing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace EbaySellerTool.Api.Pricing;
 
 /// <summary>Searches eBay for a card's price and saves the suggestion, so it is shown again after a reload.</summary>
 public sealed class PriceSuggestionService(
-    SellerToolDbContext db, IPriceSuggester priceSuggester, TimeProvider timeProvider, ILogger<PriceSuggestionService> logger)
+    SellerToolDbContext db,
+    IPriceSuggester priceSuggester,
+    IOptions<EbayOptions> ebayOptions,
+    TimeProvider timeProvider,
+    ILogger<PriceSuggestionService> logger)
 {
     public async Task<PriceSuggestionResult> SuggestAsync(int batchId, int cardId, CancellationToken cancellationToken)
     {
@@ -30,7 +36,7 @@ public sealed class PriceSuggestionService(
         await RecordSearchAsync(card, suggestion, query, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 
-        return new PriceSuggestionResult(true, PriceSuggestionDto.For(card));
+        return new PriceSuggestionResult(true, PriceSuggestionDto.For(card, ebayOptions.Value));
     }
 
     // A failed search is saved rather than thrown, so the card shows the reason instead of being asked about again and again.

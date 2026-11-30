@@ -1,9 +1,12 @@
 using EbaySellerTool.Api.Data;
+using EbaySellerTool.Core.Configuration;
+using EbaySellerTool.Core.Ebay;
 
 namespace EbaySellerTool.Api.Batches;
 
 /// <param name="Query">The eBay search the suggestion is for; the UI uses it to ask only once per card version.</param>
 /// <param name="Price">The lowest total (price + postage) among matching listings, when there were any.</param>
+/// <param name="SearchUrl">The card's own search (game, name and number) on the eBay website.</param>
 public sealed record PriceSuggestionDto(
     PriceSuggestionState State,
     string Query,
@@ -15,12 +18,14 @@ public sealed record PriceSuggestionDto(
     string? Error)
 {
     /// <returns>Null until the card has a game, name and number to search for.</returns>
-    public static PriceSuggestionDto? For(BatchCard card)
+    public static PriceSuggestionDto? For(BatchCard card, EbayOptions ebayOptions)
     {
         if (card.PriceSuggestionQuery is not { } query)
         {
             return null;
         }
+
+        var searchUrl = EbayListingUrls.ForSearch(query, ebayOptions);
 
         return card.CurrentPriceSuggestion is { } suggestion
             ? new PriceSuggestionDto(
@@ -30,9 +35,9 @@ public sealed record PriceSuggestionDto(
                 suggestion.ListingCount,
                 suggestion.LowestTotal,
                 suggestion.HighestTotal,
-                suggestion.SearchUrl,
+                searchUrl,
                 suggestion.Error)
-            : new PriceSuggestionDto(PriceSuggestionState.Pending, query, null, 0, null, null, null, null);
+            : new PriceSuggestionDto(PriceSuggestionState.Pending, query, null, 0, null, null, searchUrl, null);
     }
 
     private static PriceSuggestionState ToState(PriceSuggestionStatus status) => status switch

@@ -1,5 +1,6 @@
 using EbaySellerTool.Api.Batches;
 using EbaySellerTool.Api.Data;
+using EbaySellerTool.Tests.TestSupport;
 
 namespace EbaySellerTool.Tests.Api;
 
@@ -56,9 +57,17 @@ public class CardPriceSuggestionTests
     [Fact]
     public void For_CurrentSuggestion_ReportsIt()
     {
-        var dto = PriceSuggestionDto.For(_card)!;
+        var dto = PriceSuggestionDto.For(_card, TestSettings.Ebay())!;
 
         Assert.Equal((PriceSuggestionState.Suggested, 4.05m), (dto.State, dto.Price));
+    }
+
+    [Fact]
+    public void For_SearchLink_IncludesTheCardNumber()
+    {
+        var dto = PriceSuggestionDto.For(_card, TestSettings.Ebay())!;
+
+        Assert.StartsWith("https://www.ebay.com.au/sch/i.html?_nkw=Riftbound%20Pyke%20RAD-091%2F100&", dto.SearchUrl);
     }
 
     [Fact]
@@ -66,7 +75,7 @@ public class CardPriceSuggestionTests
     {
         _card.CardName = "Pyke Bloodharbor Ripper";
 
-        var dto = PriceSuggestionDto.For(_card)!;
+        var dto = PriceSuggestionDto.For(_card, TestSettings.Ebay())!;
 
         Assert.Equal((PriceSuggestionState.Pending, "Riftbound Pyke Bloodharbor Ripper RAD-091/100"), (dto.State, dto.Query));
     }
@@ -76,6 +85,6 @@ public class CardPriceSuggestionTests
     {
         _card.CardNumber = null;
 
-        Assert.Null(PriceSuggestionDto.For(_card));
+        Assert.Null(PriceSuggestionDto.For(_card, TestSettings.Ebay()));
     }
 }

@@ -55,7 +55,7 @@ public sealed class BatchMapper(IListingDescriptionBuilder descriptionBuilder, I
         evaluation.Status,
         ToErrors(evaluation.Errors),
         evaluation.Listing is null ? null : ToPreview(evaluation.Listing),
-        PriceSuggestionDto.For(card));
+        PriceSuggestionDto.For(card, _ebay));
 
     public static IReadOnlyList<CardErrorDto> ToErrors(IEnumerable<ValidationError> errors) =>
         [.. errors.Select(error => new CardErrorDto(error.Column, error.Message))];

@@ -1,5 +1,4 @@
 using EbaySellerTool.Core.Configuration;
-using EbaySellerTool.Core.Ebay;
 using EbaySellerTool.Core.Ebay.Browse;
 using EbaySellerTool.Core.Ebay.Inventory;
 using Microsoft.Extensions.Options;
@@ -39,7 +38,7 @@ public sealed class PriceSuggester(
             .. await SearchSameCardAsync(widerQuery, cardName, cardNumber, postcode, cancellationToken)
         ];
 
-        return Summarize(query, CheapestPerSeller(listings), EbayListingUrls.ForSearch(widerQuery, _ebay));
+        return Summarize(query, CheapestPerSeller(listings));
     }
 
     private async Task<IReadOnlyList<ListingSummary>> SearchSameCardAsync(
@@ -60,12 +59,12 @@ public sealed class PriceSuggester(
             .Select(sellerListings => sellerListings.Min(listing => listing.TotalCost!.Value))
             .Order()];
 
-    private static PriceSuggestion Summarize(string query, IReadOnlyList<decimal> totals, string? searchUrl)
+    private static PriceSuggestion Summarize(string query, IReadOnlyList<decimal> totals)
     {
         var cheapest = totals.Take(SampleSize).ToList();
 
         return cheapest.Count == 0
-            ? new PriceSuggestion(query, null, 0, null, null, searchUrl)
-            : new PriceSuggestion(query, cheapest[0], cheapest.Count, cheapest[0], cheapest[^1], searchUrl);
+            ? new PriceSuggestion(query, null, 0, null, null)
+            : new PriceSuggestion(query, cheapest[0], cheapest.Count, cheapest[0], cheapest[^1]);
     }
 }
