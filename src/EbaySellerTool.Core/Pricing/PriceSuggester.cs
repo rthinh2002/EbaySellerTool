@@ -7,9 +7,9 @@ using Microsoft.Extensions.Options;
 namespace EbaySellerTool.Core.Pricing;
 
 /// <summary>
-/// Suggests a price from the cheapest live listings of the same card in the seller's country: the median of up to
-/// <see cref="SampleSize"/> lowest totals (price + postage), one listing per seller. The median keeps one damaged card
-/// or typo price from dragging the suggestion down; one per seller keeps a shop with many copies from dominating it.
+/// Suggests the lowest total (price + postage) among live listings of the same card in the seller's country, so the
+/// seller can match the cheapest competitor. The count and range of up to <see cref="SampleSize"/> cheapest sellers
+/// (one listing each) come with it, to show how the rest of the market compares.
 /// </summary>
 public sealed class PriceSuggester(
     IEbayBrowseClient browseClient,
@@ -42,22 +42,6 @@ public sealed class PriceSuggester(
         return Summarize(query, CheapestPerSeller(listings), EbayListingUrls.ForSearch(widerQuery, _ebay));
     }
 
-    /// <summary>The median of up to <see cref="SampleSize"/> lowest totals, rounded to cents.</summary>
-    public static decimal? MedianOfCheapest(IEnumerable<decimal> totals)
-    {
-        var cheapest = totals.Order().Take(SampleSize).ToList();
-
-        if (cheapest.Count == 0)
-        {
-            return null;
-        }
-
-        var middle = cheapest.Count / 2;
-        var median = cheapest.Count % 2 == 1 ? cheapest[middle] : (cheapest[middle - 1] + cheapest[middle]) / 2;
-
-        return Math.Round(median, 2, MidpointRounding.AwayFromZero);
-    }
-
     private async Task<IReadOnlyList<ListingSummary>> SearchSameCardAsync(
         string query, string cardName, string cardNumber, string? postcode, CancellationToken cancellationToken)
     {
@@ -82,6 +66,6 @@ public sealed class PriceSuggester(
 
         return cheapest.Count == 0
             ? new PriceSuggestion(query, null, 0, null, null, searchUrl)
-            : new PriceSuggestion(query, MedianOfCheapest(cheapest), cheapest.Count, cheapest[0], cheapest[^1], searchUrl);
+            : new PriceSuggestion(query, cheapest[0], cheapest.Count, cheapest[0], cheapest[^1], searchUrl);
     }
 }

@@ -30,15 +30,26 @@ public class PriceSuggesterTests
     }
 
     [Fact]
-    public async Task SuggestAsync_UsesMedianOfCheapestTotals()
+    public async Task SuggestAsync_SuggestsLowestTotalIncludingPostage()
     {
-        _browseClient.Listings = [Listing("a", 1.00m, 2.00m), Listing("b", 4.00m, 0m), Listing("c", 9.00m, 1.00m)];
+        _browseClient.Listings = [Listing("a", 1.00m, 2.00m), Listing("b", 2.50m, 0m), Listing("c", 9.00m, 1.00m)];
 
         var suggestion = await SuggestAsync();
 
-        Assert.Equal(4.00m, suggestion.Price);
-        Assert.Equal((3, 3.00m, 10.00m), (suggestion.ListingCount, suggestion.LowestTotal, suggestion.HighestTotal));
+        Assert.Equal(2.50m, suggestion.Price);
+        Assert.Equal((3, 2.50m, 10.00m), (suggestion.ListingCount, suggestion.LowestTotal, suggestion.HighestTotal));
         Assert.Equal("Riftbound Evelynn Consuming RAD-090/167", suggestion.Query);
+    }
+
+    [Fact]
+    public async Task SuggestAsync_ManySellers_ReportsRangeOfTenCheapest()
+    {
+        _browseClient.Listings = [.. Enumerable.Range(1, 12).Select(index => Listing($"seller{index}", index, 0m))];
+
+        var suggestion = await SuggestAsync();
+
+        Assert.Equal(1.00m, suggestion.Price);
+        Assert.Equal((10, 1.00m, 10.00m), (suggestion.ListingCount, suggestion.LowestTotal, suggestion.HighestTotal));
     }
 
     [Fact]
@@ -48,7 +59,7 @@ public class PriceSuggesterTests
 
         var suggestion = await SuggestAsync();
 
-        Assert.Equal((2, 3.00m), (suggestion.ListingCount, suggestion.Price));
+        Assert.Equal((2, 2.00m), (suggestion.ListingCount, suggestion.Price));
     }
 
     [Fact]
@@ -76,13 +87,6 @@ public class PriceSuggesterTests
         Assert.Equal(0, suggestion.ListingCount);
         Assert.StartsWith("https://www.ebay.com.au/sch/i.html?_nkw=Riftbound%20Evelynn%20Consuming", suggestion.SearchUrl);
     }
-
-    [Theory]
-    [InlineData(new[] { 3.0, 1.0, 2.0 }, 2.0)]
-    [InlineData(new[] { 4.0, 1.0, 2.0, 3.0 }, 2.5)]
-    [InlineData(new[] { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 50.0, 60.0 }, 1.0)]
-    public void MedianOfCheapest_TakesMiddleOfTenLowest(double[] totals, double expected) =>
-        Assert.Equal((decimal)expected, PriceSuggester.MedianOfCheapest(totals.Select(total => (decimal)total)));
 
     private Task<PriceSuggestion> SuggestAsync() =>
         _suggester.SuggestAsync("Riftbound", "Evelynn Consuming", "RAD-090/167", CancellationToken.None);

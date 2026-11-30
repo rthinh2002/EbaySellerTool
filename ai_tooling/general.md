@@ -235,9 +235,9 @@ Output folders are relative to the current directory and are created on demand.
 - **`PriceSuggester`:**
   - Runs two searches: the owner's query "game name number" (`PriceSuggestionQuery`, max 100 characters) and a wider "game name". Sellers write numbers many ways ("RAD-090/167", "RAD 090", "090/167"), so the exact query misses many listings.
   - Keeps AUD listings with quoted postage that pass `ListingTitleMatcher`. The title must contain every card-name word and the card's own number as whole words ("090", so "090a" alt arts fail), and must not contain lot, playset, alt or "3x" words.
-  - Takes each seller's cheapest listing, then the median of the 10 cheapest totals. The median is used so one damaged or mistyped listing doesn't drag the price down.
+  - Takes each seller's cheapest listing and suggests the **lowest** total, so the owner can match the cheapest competitor (owner's decision 2026-11-30; the first version used the median, which was too hard to compete with). The count and range of the 10 cheapest sellers come with it for context.
   - Results are live **asking** prices, not sold prices.
-- Tried on 9 real Radiance cards: each found 10 sellers, with medians between about $2.35 and $5.00.
+- Tried on 9 real Radiance cards: each found 10 sellers.
 
 ## Card recognition (Core/Recognition)
 
@@ -327,7 +327,7 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
   - Migration `0004_CreateCardPriceSuggestions`.
   - API: endpoints to request, accept and reject a suggestion. The UI requests one automatically once a card has its game, name and number.
   - The batch editor shows "Suggested $x" with ✓ (use it) and ✗ (clear it), plus a link to the same search on eBay.
-  - The owner's decisions: rejecting clears the price, suggestions run automatically, and the median of the 10 cheapest totals is used.
+  - The owner's decisions: rejecting clears the price, suggestions run automatically, and the suggestion is the lowest total (switched from the median the same day).
   - 232 backend tests, 41 UI tests.
 - **2026-11-28**: Behaviour-preserving refactor across the solution, removing duplicated code:
   - Core: `ListingWorkbookLayout.FindCardsSheet`, `BusinessPolicy.DisplayName`, `IStoreCategoryCache.LoadPaths()`, `BulkResponseMatcher.FailWithResponseErrors`.

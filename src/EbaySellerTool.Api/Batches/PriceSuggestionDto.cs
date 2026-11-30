@@ -3,7 +3,7 @@ using EbaySellerTool.Api.Data;
 namespace EbaySellerTool.Api.Batches;
 
 /// <param name="Query">The eBay search the suggestion is for; the UI uses it to ask only once per card version.</param>
-/// <param name="Price">The median total (price + postage) of the cheapest matching listings, when there were any.</param>
+/// <param name="Price">The lowest total (price + postage) among matching listings, when there were any.</param>
 public sealed record PriceSuggestionDto(
     PriceSuggestionState State,
     string Query,

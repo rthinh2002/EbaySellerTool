@@ -1,7 +1,7 @@
 namespace EbaySellerTool.Core.Pricing;
 
 /// <summary>
-/// What similar cards cost on eBay right now: the median total (price + postage) of the cheapest live listings.
+/// What the same card costs on eBay right now: the lowest total (price + postage) among live listings.
 /// These are asking prices, not sold prices.
 /// </summary>
 /// <param name="Query">The search built from the card's game, name and number.</param>
