@@ -39,6 +39,9 @@ public sealed class SellerToolDbContext(DbContextOptions<SellerToolDbContext> op
             card.Property(c => c.CategoryId).HasMaxLength(ShortText);
             card.Property(c => c.ListingId).HasMaxLength(ShortText);
             card.Property(c => c.OfferId).HasMaxLength(ShortText);
+            card.Ignore(c => c.PriceSuggestionQuery);
+            card.Ignore(c => c.CurrentPriceSuggestion);
+            card.HasOne(c => c.PriceSuggestion).WithOne().HasForeignKey<CardPriceSuggestion>(s => s.BatchCardId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ListingRun>(run =>
@@ -48,6 +51,18 @@ public sealed class SellerToolDbContext(DbContextOptions<SellerToolDbContext> op
             run.Ignore(r => r.IsActive);
             run.HasOne(r => r.Batch).WithMany().HasForeignKey(r => r.BatchId).OnDelete(DeleteBehavior.Cascade);
             run.HasMany(r => r.Items).WithOne().HasForeignKey(i => i.ListingRunId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CardPriceSuggestion>(suggestion =>
+        {
+            suggestion.ToTable("CardPriceSuggestions");
+            suggestion.HasKey(s => s.BatchCardId);
+            suggestion.Property(s => s.Query).HasMaxLength(ShortText);
+            suggestion.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            suggestion.Property(s => s.SuggestedPrice).HasPrecision(18, 2);
+            suggestion.Property(s => s.LowestTotal).HasPrecision(18, 2);
+            suggestion.Property(s => s.HighestTotal).HasPrecision(18, 2);
+            suggestion.Property(s => s.SearchUrl).HasMaxLength(1000);
         });
 
         modelBuilder.Entity<AppSetting>(setting =>

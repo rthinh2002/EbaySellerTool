@@ -2,6 +2,7 @@ using EbaySellerTool.Core.Configuration;
 using EbaySellerTool.Core.Descriptions;
 using EbaySellerTool.Core.Ebay.Account;
 using EbaySellerTool.Core.Ebay.Auth;
+using EbaySellerTool.Core.Ebay.Browse;
 using EbaySellerTool.Core.Ebay.Http;
 using EbaySellerTool.Core.Ebay.Inventory;
 using EbaySellerTool.Core.Ebay.Media;
@@ -11,6 +12,7 @@ using EbaySellerTool.Core.Import;
 using EbaySellerTool.Core.Listing;
 using EbaySellerTool.Core.Listing.DryRun;
 using EbaySellerTool.Core.Listing.Steps;
+using EbaySellerTool.Core.Pricing;
 using EbaySellerTool.Core.Recognition;
 using EbaySellerTool.Core.Reporting;
 using EbaySellerTool.Core.Scanning;
@@ -67,6 +69,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEbayOAuthClient, EbayOAuthClient>();
         services.AddSingleton<IAccessTokenProvider, AccessTokenProvider>();
         services.AddSingleton<IEbaySignInService, EbaySignInService>();
+        services.AddKeyedSingleton<IAccessTokenProvider, ApplicationTokenProvider>(EbayRestClient.ApplicationKey);
     }
 
     private static void AddEbayApiClients(this IServiceCollection services)
@@ -85,6 +88,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEbayInventoryClient, EbayInventoryClient>();
         services.AddSingleton<IEbayStoreClient, EbayStoreClient>();
         services.AddSingleton<IStoreCategoryCatalog, StoreCategoryCatalog>();
+
+        // Searching other sellers' listings is public data, read with the app's own token rather than the seller's.
+        services.AddKeyedSingleton(EbayRestClient.ApplicationKey, (provider, key) => new EbayRestClient(
+            provider.GetRequiredService<IHttpClientFactory>(),
+            provider.GetRequiredKeyedService<IAccessTokenProvider>(key),
+            provider.GetRequiredService<IOptions<EbayOptions>>()));
+        services.AddSingleton<IEbayBrowseClient, EbayBrowseClient>();
+        services.AddSingleton<IDeliveryPostcodeProvider, ShipFromPostcodeProvider>();
+        services.AddSingleton<IPriceSuggester, PriceSuggester>();
 
         services.AddSingleton<EbayMediaImageUploader>();
         services.AddSingleton<SandboxPlaceholderImageUploader>();

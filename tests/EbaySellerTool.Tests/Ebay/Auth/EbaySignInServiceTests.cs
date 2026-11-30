@@ -105,5 +105,7 @@ public class EbaySignInServiceTests
         }
 
         public Task<EbayToken> RefreshAsync(EbayToken token, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<ApplicationToken> RequestApplicationTokenAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

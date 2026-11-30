@@ -58,6 +58,11 @@ The Angular UI is a separate repo: `C:\Users\User\OneDrive\Desktop\Code\EbaySell
   4. `RunOutcomeRecorder` saves one `ListingRunItem` per card and copies `ListingId`, `OfferId` and `ListedAt` onto Listed/Revised cards. `ListedAt` is when the run read the cards, so edits made during a run still count as unsent.
 
   Progress lives only in memory (`RunProgressStore`, fed by `IProgress<ListingProgress>`). On startup, runs still Queued/Running from an earlier process are marked Failed ("interrupted"). `GET /runs?take=` lists runs with their status and counts. `GET /runs/{id}` returns details, live progress and items; it is projected so the plan isn't loaded on every poll. `GET /runs/{id}/dry-run-plan` returns the plan JSON.
+- **Price suggestions** (`Pricing/`):
+  - **Storage.** `dbo.CardPriceSuggestions` (migration `0004`) holds one row per card: `Query`, `Status` (`Suggested`, `NoListings`, `Failed`, `Accepted`, `Rejected`), price, listing count, range and search URL.
+  - **Pending state.** `CardDto.PriceSuggestion` is null until the card has a game, name and number. It is `Pending` when no row exists for the card's current query (`BatchCard.CurrentPriceSuggestion`). Editing the game, name or number therefore makes the card `Pending` again.
+  - **Requesting.** The UI requests suggestions for pending cards itself, two at a time: `POST /batches/{id}/cards/{cardId}/price-suggestion` runs Core's `IPriceSuggester` and saves the result. An eBay failure is saved as `Failed` with its reason rather than thrown.
+  - **Deciding.** `POST …/price-suggestion/accept` sets the price to the suggestion. `POST …/price-suggestion/reject` clears the price, as the owner decided. Both use `BatchCard.AcceptPriceSuggestion`/`RejectPriceSuggestion`, which do nothing unless a current suggestion is waiting, and return the batch.
 - **Listings** (`Listings/`): `GET /listings` returns every card with a `ListingId`, across batches, newest first, with `HasUnsentChanges` (`UpdatedAt > ListedAt`) and current validation errors. The UI edits price and quantity through `bulk-update`, then starts one run per batch with those `cardIds`.
 - **Settings** (`Settings/`, phase 4): settings chosen in the app are rows in `dbo.AppSettings (Scope, Name, Value, IsProtected, UpdatedAt)`.
   - `Name` is the configuration key (`SettingKeys`, e.g. `ListingDefaults:PaymentPolicyId`).
@@ -219,6 +224,21 @@ Commands run from a workspace folder (`samples/` in this repo; the VS launch pro
 
 Output folders are relative to the current directory and are created on demand.
 
+## Price suggestions (Core/Pricing, Core/Ebay/Browse)
+
+- **Browse API search** (`EbayBrowseClient`, `GET buy/browse/v1/item_summary/search`):
+  - Auth uses an *application* token (client-credentials grant, scope `api_scope`) from `ApplicationTokenProvider`. It is cached in memory until 5 minutes before expiry and needs no seller sign-in.
+  - It goes through a second `EbayRestClient` registered under the DI key `EbayRestClient.ApplicationKey`.
+  - Filters: `itemLocationCountry` and `deliveryCountry` set to the marketplace country, `buyingOptions:{FIXED_PRICE}`, `conditionIds:{4000}` (Ungraded, which excludes slabs) and `category_ids` = the default category. It uses `sort=price`, which sorts by price plus postage.
+  - The `X-EBAY-C-ENDUSERCTX` header `contextualLocation=country=AU,zip=<postcode>` makes eBay quote postage. `ShipFromPostcodeProvider` reads that postcode from the seller's ship-from location and caches it.
+  - **Confirmed 2026-11-30:** the normal Production keyset can call Browse search, even though the Buy API docs mention partner approval. The default limit is 5,000 calls a day.
+- **`PriceSuggester`:**
+  - Runs two searches: the owner's query "game name number" (`PriceSuggestionQuery`, max 100 characters) and a wider "game name". Sellers write numbers many ways ("RAD-090/167", "RAD 090", "090/167"), so the exact query misses many listings.
+  - Keeps AUD listings with quoted postage that pass `ListingTitleMatcher`. The title must contain every card-name word and the card's own number as whole words ("090", so "090a" alt arts fail), and must not contain lot, playset, alt or "3x" words.
+  - Takes each seller's cheapest listing, then the median of the 10 cheapest totals. The median is used so one damaged or mistyped listing doesn't drag the price down.
+  - Results are live **asking** prices, not sold prices.
+- Tried on 9 real Radiance cards: each found 10 sellers, with medians between about $2.35 and $5.00.
+
 ## Card recognition (Core/Recognition)
 
 - `split --sheet` reads each cropped card with **Claude vision** (`ClaudeCardRecognizer`, official `Anthropic` NuGet SDK, beta Messages endpoint) and fills `Game`, `CardName`, `SetName`, `CardNumber`, `Rarity` and `Language` in the new rows via `ListingSheetAppender.AppendCardRows` / `ScannedCardRow`. Condition, price and store category are left for the owner.
@@ -288,6 +308,7 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
 | UI phase 2: scan upload with progressive Claude reading, add to batch, card photo upload | Done |
 | UI phase 3: listing runs (dry run, live, in the background with progress) and Listings screen (edit and revise) | Done; verified in Sandbox |
 | UI phase 4: Settings page (eBay sign-in, policies, location, category, store categories, description template, Claude key), stored in the database | Done |
+| Price suggestions from AU eBay listings (Browse API), accept or reject per card | Done |
 
 ## Changelog
 
@@ -301,6 +322,13 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
 - **2026-09-27**: Production setup done: Cards Postage (240621730025), eBay Managed Payments (240620167025), No Return Accepted (240620161025), and location `home` at Kurralta Park SA 5037. Added the `sell.stores` scope and the `store-categories` command; the owner needs to run `auth` again. Setup can choose policies by option. Refreshes no longer send scopes.
 - **2026-09-27**: Store categories are saved locally, StoreCategory is validated against them, and templates get a store category dropdown. The owner's store has YU-GI-OH! Singles, Pokemon Singles, Slabs, Playmats, POKEMON Accessories, Riftbound and Other. 121 unit tests.
 - **2026-09-27**: First real Production listing (Flame Chompers, item 398436829376), including Media API image upload. Workspace reorganised into `sheets/`, `scans/`, `images/`, `results/` and `dry-runs/`. `split` reads card details with Claude vision and fills the new rows. 122 unit tests.
+- **2026-11-30**: Price suggestions:
+  - Core: the Browse API client with an application token, plus `PriceSuggester`, `ListingTitleMatcher` and `PriceSuggestionQuery`.
+  - Migration `0004_CreateCardPriceSuggestions`.
+  - API: endpoints to request, accept and reject a suggestion. The UI requests one automatically once a card has its game, name and number.
+  - The batch editor shows "Suggested $x" with ✓ (use it) and ✗ (clear it), plus a link to the same search on eBay.
+  - The owner's decisions: rejecting clears the price, suggestions run automatically, and the median of the 10 cheapest totals is used.
+  - 232 backend tests, 41 UI tests.
 - **2026-11-28**: Behaviour-preserving refactor across the solution, removing duplicated code:
   - Core: `ListingWorkbookLayout.FindCardsSheet`, `BusinessPolicy.DisplayName`, `IStoreCategoryCache.LoadPaths()`, `BulkResponseMatcher.FailWithResponseErrors`.
   - Storage: `AppDataPaths.GetEnvironmentFilePath` names the per-environment files (names unchanged).

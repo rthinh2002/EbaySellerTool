@@ -22,4 +22,5 @@ public sealed record CardDto(
     string? ListingUrl,
     CardStatus Status,
     IReadOnlyList<CardErrorDto> Errors,
-    CardPreviewDto? Preview);
+    CardPreviewDto? Preview,
+    PriceSuggestionDto? PriceSuggestion);

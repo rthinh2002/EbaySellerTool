@@ -9,4 +9,7 @@ public interface IEbayOAuthClient
 
     /// <summary>Gets a new access token. The refresh token itself stays the same.</summary>
     Task<EbayToken> RefreshAsync(EbayToken token, CancellationToken cancellationToken);
+
+    /// <summary>Gets an application token (client credentials grant), which needs no seller sign-in.</summary>
+    Task<ApplicationToken> RequestApplicationTokenAsync(CancellationToken cancellationToken);
 }

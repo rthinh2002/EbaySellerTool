@@ -146,8 +146,30 @@ public sealed class BatchService(SellerToolDbContext db, BatchEvaluator evaluato
         return await SaveAsync(batch, cancellationToken);
     }
 
+    /// <summary>Sets the card's price to its waiting suggestion. Without one (already decided, or out of date) nothing changes.</summary>
+    public Task<BatchDetailsDto?> AcceptPriceSuggestionAsync(int batchId, int cardId, CancellationToken cancellationToken) =>
+        DecidePriceSuggestionAsync(batchId, cardId, (card, now) => card.AcceptPriceSuggestion(now), cancellationToken);
+
+    /// <summary>Turns the waiting suggestion down and clears the card's price.</summary>
+    public Task<BatchDetailsDto?> RejectPriceSuggestionAsync(int batchId, int cardId, CancellationToken cancellationToken) =>
+        DecidePriceSuggestionAsync(batchId, cardId, (card, now) => card.RejectPriceSuggestion(now), cancellationToken);
+
+    private async Task<BatchDetailsDto?> DecidePriceSuggestionAsync(
+        int batchId, int cardId, Func<BatchCard, DateTimeOffset, bool> decide, CancellationToken cancellationToken)
+    {
+        if (await LoadCardAsync(batchId, cardId, cancellationToken) is not (var batch, var card))
+        {
+            return null;
+        }
+
+        return decide(card, timeProvider.GetUtcNow()) ? await SaveAsync(batch, cancellationToken) : ToDetails(batch);
+    }
+
     private Task<Batch?> LoadAsync(int batchId, CancellationToken cancellationToken) =>
-        db.Batches.Include(batch => batch.Cards).FirstOrDefaultAsync(batch => batch.Id == batchId, cancellationToken);
+        db.Batches
+            .Include(batch => batch.Cards)
+            .ThenInclude(card => card.PriceSuggestion)
+            .FirstOrDefaultAsync(batch => batch.Id == batchId, cancellationToken);
 
     /// <returns>The batch and its card, or null when either doesn't exist.</returns>
     private async Task<(Batch Batch, BatchCard Card)?> LoadCardAsync(int batchId, int cardId, CancellationToken cancellationToken)

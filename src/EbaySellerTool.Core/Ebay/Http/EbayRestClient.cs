@@ -7,13 +7,19 @@ using Microsoft.Extensions.Options;
 
 namespace EbaySellerTool.Core.Ebay.Http;
 
-/// <summary>Sends signed-in requests to eBay's REST APIs and reads their JSON responses and errors.</summary>
+/// <summary>
+/// Sends requests to eBay's REST APIs and reads their JSON responses and errors. The default instance signs requests
+/// as the seller; the one registered under <see cref="ApplicationKey"/> uses an application token for public data.
+/// </summary>
 public sealed class EbayRestClient(
     IHttpClientFactory httpClientFactory,
     IAccessTokenProvider accessTokenProvider,
     IOptions<EbayOptions> ebayOptions)
 {
     public const string HttpClientName = "EbayApi";
+
+    /// <summary>DI key of the client (and token provider) that uses an application token instead of the seller's sign-in.</summary>
+    public const string ApplicationKey = "EbayApplication";
     private const string JsonMediaType = "application/json";
     private const string MarketplaceHeader = "X-EBAY-C-MARKETPLACE-ID";
 

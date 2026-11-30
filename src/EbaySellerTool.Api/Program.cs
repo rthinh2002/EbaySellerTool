@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using EbaySellerTool.Api.Batches;
 using EbaySellerTool.Api.Data;
 using EbaySellerTool.Api.Listings;
+using EbaySellerTool.Api.Pricing;
 using EbaySellerTool.Api.Runs;
 using EbaySellerTool.Api.Scans;
 using EbaySellerTool.Api.Settings;
@@ -42,6 +43,7 @@ builder.Services.AddScoped<AppSettingsStore>();
 builder.Services.AddScoped<SettingsQuery>();
 builder.Services.AddSingleton<PendingSignIn>();
 builder.Services.AddSingleton<EbayAccountChoices>();
+builder.Services.AddScoped<PriceSuggestionService>();
 
 builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = ScanEndpoints.MaxUploadBytes);
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -67,6 +69,7 @@ api.MapRunEndpoints();
 api.MapListingEndpoints();
 api.MapSettingsEndpoints();
 api.MapEbayAccountEndpoints();
+api.MapPriceSuggestionEndpoints();
 
 app.Run();
 

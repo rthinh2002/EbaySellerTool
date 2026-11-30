@@ -36,8 +36,37 @@ public sealed class BatchCard
     public DateTimeOffset? ListedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
+    public CardPriceSuggestion? PriceSuggestion { get; set; }
+
+    /// <summary>The eBay search for this card's price, or null until its game, name and number are all filled in.</summary>
+    public string? PriceSuggestionQuery => Core.Pricing.PriceSuggestionQuery.Build(Game, CardName, CardNumber);
+
+    /// <summary>The suggestion, when it was made for the card as it is now (not before its name or number changed).</summary>
+    public CardPriceSuggestion? CurrentPriceSuggestion =>
+        PriceSuggestion is { } suggestion && suggestion.Query == PriceSuggestionQuery ? suggestion : null;
+
+    /// <summary>Sets the price to the suggestion. Does nothing unless a current suggestion is waiting.</summary>
+    public bool AcceptPriceSuggestion(DateTimeOffset now) => DecidePriceSuggestion(PriceSuggestionStatus.Accepted, now);
+
+    /// <summary>Turns the suggestion down and clears the price, so the seller sets it themselves.</summary>
+    public bool RejectPriceSuggestion(DateTimeOffset now) => DecidePriceSuggestion(PriceSuggestionStatus.Rejected, now);
+
     public IReadOnlyList<string> GetImagePaths() =>
         ImagePaths?.Split(ImagePathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
     public void AddImagePath(string imagePath) => ImagePaths = string.Join(ImagePathSeparator, [.. GetImagePaths(), imagePath]);
+
+    private bool DecidePriceSuggestion(PriceSuggestionStatus decision, DateTimeOffset now)
+    {
+        if (CurrentPriceSuggestion is not { Status: PriceSuggestionStatus.Suggested } suggestion)
+        {
+            return false;
+        }
+
+        Price = decision == PriceSuggestionStatus.Accepted ? suggestion.SuggestedPrice : null;
+        suggestion.Status = decision;
+        suggestion.UpdatedAt = now;
+        UpdatedAt = now;
+        return true;
+    }
 }

@@ -10,6 +10,9 @@ namespace EbaySellerTool.Core.Ebay.Inventory;
 public static class EbayCardConditions
 {
     public const string UngradedCondition = "USED_VERY_GOOD";
+
+    /// <summary>The same Ungraded condition as a numeric ID, as search filters use it.</summary>
+    public const string UngradedConditionId = "4000";
     public const string CardConditionDescriptorName = "40001";
 
     private static readonly IReadOnlyDictionary<CardCondition, string> DescriptorValueIds = new Dictionary<CardCondition, string>

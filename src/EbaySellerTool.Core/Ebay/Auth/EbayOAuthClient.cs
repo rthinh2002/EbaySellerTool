@@ -69,6 +69,17 @@ public sealed class EbayOAuthClient(IHttpClientFactory httpClientFactory, IOptio
         };
     }
 
+    public async Task<ApplicationToken> RequestApplicationTokenAsync(CancellationToken cancellationToken)
+    {
+        var response = await RequestTokenAsync(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["scope"] = EbayScopes.Base
+        }, cancellationToken);
+
+        return new ApplicationToken(response.AccessToken, timeProvider.GetUtcNow().AddSeconds(response.ExpiresInSeconds));
+    }
+
     private async Task<TokenResponse> RequestTokenAsync(Dictionary<string, string> form, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, EbayEndpoints.TokenUrl(_ebay.Environment))

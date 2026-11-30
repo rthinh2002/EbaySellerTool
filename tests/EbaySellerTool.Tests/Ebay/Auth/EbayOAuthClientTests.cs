@@ -67,6 +67,17 @@ public class EbayOAuthClientTests
     }
 
     [Fact]
+    public async Task RequestApplicationTokenAsync_UsesClientCredentialsWithBaseScope()
+    {
+        _http.RespondWith(HttpStatusCode.OK, """{"access_token":"app-1","expires_in":7200,"token_type":"Application Access Token"}""");
+
+        var token = await _client.RequestApplicationTokenAsync(CancellationToken.None);
+
+        Assert.Equal(new ApplicationToken("app-1", Now.AddHours(2)), token);
+        Assert.Equal("grant_type=client_credentials&scope=https%3A%2F%2Fapi.ebay.com%2Foauth%2Fapi_scope", _http.Requests.Single().Body);
+    }
+
+    [Fact]
     public async Task ExchangeAuthorizationCodeAsync_EbayRejectsCode_ThrowsWithEbayReason()
     {
         _http.RespondWith(HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"the provided authorization grant code is invalid"}""");

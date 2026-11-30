@@ -69,5 +69,7 @@ public class AccessTokenProviderTests
             RefreshCount++;
             return Task.FromResult(token with { AccessToken = $"refreshed-{RefreshCount}", AccessTokenExpiresAt = Now.AddHours(2) });
         }
+
+        public Task<ApplicationToken> RequestApplicationTokenAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
