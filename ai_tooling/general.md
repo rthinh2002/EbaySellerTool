@@ -310,6 +310,42 @@ Exit codes: `0` success, `1` validation errors or failed listings, `2` invalid i
 | UI phase 4: Settings page (eBay sign-in, policies, location, category, store categories, description template, Claude key), stored in the database | Done |
 | Price suggestions from AU eBay listings (Browse API), accept or reject per card | Done |
 
+## Status and next steps (handoff)
+
+> Keep this section short and current; it is where a new session picks up the work.
+
+**Where things stand (2026-11-30).** The CLI is complete. The Angular UI covers every planned screen, plus the batch editor's select-all and price suggestions:
+
+| Phase | Screens |
+|---|---|
+| 1 | Dashboard and batches |
+| 2 | Scans |
+| 3 | Listing runs and Listings |
+| 4 | Settings |
+
+The owner lists real cards from the app on Production. Both repos are pushed to `origin/main`: backend `60d645b`, UI `232b81b`.
+
+**Run locally:**
+1. Run the migrations project once after pulling: `dotnet run --project src/EbaySellerTool.Migrations`. Scripts `0001`–`0005` are applied.
+2. Start the API on port 5080 (launch profile `http`).
+3. Start the UI: `npx ng serve --port 4200` in `EbaySellerToolUI`. In PowerShell, refresh `PATH` from Machine and User first, or `npx` isn't found.
+
+**Working rules agreed with the owner:**
+- Commit each finished milestone in each repo touched, and don't push unless asked.
+- Never commit the owner's own pending changes: `src/EbaySellerTool.Cli/appsettings.json` here and `.vscode/launch.json` in the UI repo.
+- Never create, revise or end real Production listings or change real settings yourself. Test live behaviour on a second API instance:
+  - set `Ebay__Environment=Sandbox` for listing, or keep Production for read-only Browse searches;
+  - set `ConnectionStrings__EbaySellerTool` to a throwaway database, migrate it first and drop it afterwards.
+- Read-only Production calls, such as Browse searches or reading policies, are fine.
+- The owner sets secrets (eBay app keys in user-secrets, Claude key in Settings). Never handle them.
+
+**Open items and ideas (not started):**
+- **Exact-only pricing (offered to the owner).** The suggested price comes from both searches (exact plus game + name), but the eBay link shows only the exact search. The owner may prefer that the price come from exact-search listings only.
+- **The owner's own listings count in price searches.** `excludeSellers` needs the seller's eBay username, which the tool doesn't know yet, so the owner's own listing could become the "lowest" price.
+- **Special card numbers such as `RAD-SP5/005`.** `CardNumbers.Normalize` handles at most one leading letter, so `ListingTitleMatcher` keys on the set size "005" instead of "SP5". The card name still has to match, so the risk is low.
+- **Card recognition (Claude vision) is untested live.** No Anthropic key was set while it was built.
+- **Future features** from the table above: back scans, and Taxonomy API aspect checks.
+
 ## Changelog
 
 - **2026-09-25**: Initial solution (Core, Cli, Tests), README, public GitHub repo `rthinh2002/EbaySellerTool`. Added `ai_tooling/` agent guidance.
